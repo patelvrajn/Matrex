@@ -110,6 +110,11 @@ class Move_Selector
 
     std::default_sentinel_t end() const { return {}; }
 
+    const Moves_Bitboard_Matrix& get_moves_matrix() const
+    {
+        return m_moves_matrix;
+    }
+
     Move_Selector(const Chess_Board& cb,
                   const Chess_Move&  hash_move,
                   bool               tactical_only = false);
@@ -120,9 +125,10 @@ class Move_Selector
 
   private:
 
-    const Chess_Board& m_chess_board;
-    Chess_Move         m_hash_move;
-    bool               m_tactical_only = false;
+    const Chess_Board&    m_chess_board;
+    Chess_Move            m_hash_move;
+    bool                  m_tactical_only = false;
+    Moves_Bitboard_Matrix m_moves_matrix;
 
     const Optional_Reference<const Search_Quiet_Cont_Hist_Stack>
         m_q_cont_hist_stack;
@@ -132,4 +138,6 @@ class Move_Selector
     static MVV_LVA_Array        generate_mvv_lva_array();
     inline static MVV_LVA_Array m_mvv_lva_array =
         Move_Selector::generate_mvv_lva_array();
+
+    void generate_moves_matrix();
 };

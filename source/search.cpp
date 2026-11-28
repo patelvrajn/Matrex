@@ -222,17 +222,13 @@ Search_Work::negamax(Chess_Board&                    position,
     // otherwise.
     Score_Bound_Type score_bound = Score_Bound_Type::UPPER_BOUND;
 
-    Move_Generator mg(position);
-
-    const bool is_side_to_move_in_check = mg.is_side_to_move_in_check();
-
-    Moves_Bitboard_Matrix moving_side_matrix;
-    mg.generate_all_moves<MOVE_GENERATION_TYPE::ALL>(moving_side_matrix);
-
+    const bool is_side_to_move_in_check =
+        Move_Generator(position).is_side_to_move_in_check();
     Move_Selector moves(position,
                         transposition_table_entry.best_move,
                         q_cont_hist_stack,
                         c_cont_hist_stack);
+    const auto&   moving_side_matrix = moves.get_moves_matrix();
 
     auto move_it = moves.begin();
 
@@ -709,24 +705,12 @@ Search_Engine_Result Search_Work::quiescence(Chess_Board& position,
     // // out otherwise.
     Score_Bound_Type score_bound = Score_Bound_Type::UPPER_BOUND;
 
-    Move_Generator mg(position);
-
-    const bool is_side_to_move_in_check = mg.is_side_to_move_in_check();
-
-    Moves_Bitboard_Matrix moving_side_matrix;
-    if (is_side_to_move_in_check)
-    {
-        mg.generate_all_moves<MOVE_GENERATION_TYPE::ALL>(moving_side_matrix);
-    }
-    else
-    {
-        mg.generate_all_moves<MOVE_GENERATION_TYPE::TACTICAL>(
-            moving_side_matrix);
-    }
-
+    const bool is_side_to_move_in_check =
+        Move_Generator(position).is_side_to_move_in_check();
     Move_Selector moves(position,
                         transposition_table_entry.best_move,
                         !is_side_to_move_in_check);
+    const auto&   moving_side_matrix = moves.get_moves_matrix();
 
     auto move_it = moves.begin();
 

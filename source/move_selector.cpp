@@ -259,6 +259,7 @@ Move_Selector::Move_Selector(const Chess_Board& cb,
                                                              : hash_move),
     m_tactical_only(tactical_only)
 {
+    generate_moves_matrix();
 }
 
 Move_Selector::Move_Selector(
@@ -271,6 +272,30 @@ Move_Selector::Move_Selector(
     m_q_cont_hist_stack(q_cont_hist_stack),
     m_c_cont_hist_stack(c_cont_hist_stack)
 {
+    generate_moves_matrix();
+}
+
+void Move_Selector::generate_moves_matrix()
+{
+    Move_Generator generator(m_chess_board);
+
+    bool is_hash_move_legal;
+
+    if (m_tactical_only)
+    {
+        is_hash_move_legal =
+            generator.generate_all_moves<MOVE_GENERATION_TYPE::TACTICAL>(
+                m_moves_matrix,
+                m_hash_move);
+    }
+    else
+    {
+        is_hash_move_legal =
+            generator.generate_all_moves<MOVE_GENERATION_TYPE::ALL>(
+                m_moves_matrix,
+                m_hash_move);
+    }
+    if (!is_hash_move_legal) { m_hash_move = Chess_Move {}; }
 }
 
 MVV_LVA_Array Move_Selector::generate_mvv_lva_array()
