@@ -7,7 +7,7 @@
 #include "cuckoo_reversible_move_table.hpp"
 #include "fixed_point.hpp"
 #include "move_generator.hpp"
-#include "move_ordering.hpp"
+#include "move_selector.hpp"
 #include "score.hpp"
 #include "timer.hpp"
 #include "transposition_table.hpp"
@@ -323,9 +323,7 @@ class Search_Work : public Thread_Job
     Search_Engine_Result
     quiescence(Chess_Board& position, Depth_Int ply, Score alpha, Score beta);
 
-    template <std::size_t CONT_HIST_STACK_SIZE>
-    inline Score get_mate_score(const Move_Ordering<CONT_HIST_STACK_SIZE>& mo,
-                                const Depth_Int                            ply);
+    inline Score get_mate_score(bool is_side_to_move_in_check, Depth_Int ply);
 
     inline bool
     should_use_transposition_table_score(const bool      is_pv,
@@ -440,16 +438,14 @@ inline uint64_t Search_Engine::get_node_count()
     return m_num_of_nodes_searched;
 }
 
-template <std::size_t CONT_HIST_STACK_SIZE>
-inline Score
-Search_Work::get_mate_score(const Move_Ordering<CONT_HIST_STACK_SIZE>& mo,
-                            Depth_Int                                  ply)
+inline Score Search_Work::get_mate_score(const bool is_side_to_move_in_check,
+                                         const Depth_Int ply)
 {
     Score mate_score;
 
     // The side to move is in check and has no legal moves means they are in a
     // losing mating net specifically a checkmate at this depth.
-    if (mo.is_side_to_move_in_check())
+    if (is_side_to_move_in_check)
     {
         mate_score = Score::from_int(
             FP_LOSING_MATE_MIN

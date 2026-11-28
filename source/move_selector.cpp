@@ -10,8 +10,10 @@ Move_Selector::Iterator::Iterator(
     const Chess_Move&                                        hash_move,
     Optional_Reference<const Search_Quiet_Cont_Hist_Stack>   q_cont_hist_stack,
     Optional_Reference<const Search_Capture_Cont_Hist_Stack> c_cont_hist_stack,
-    const MVV_LVA_Array&                                     mvv_lva_array) :
+    const MVV_LVA_Array&                                     mvv_lva_array,
+    const bool                                               tactical_only) :
     m_state(state),
+    m_tactical_only(tactical_only),
     m_chess_board(cb),
     m_hash_move(hash_move),
     m_current_move(m_hash_move),
@@ -204,7 +206,7 @@ void Move_Selector::Iterator::advance_fsm()
             m_state = GENERATE_QUIET_MOVES;
             FALLTHROUGH;
         case GENERATE_QUIET_MOVES:
-            generate_quiet_moves();
+            if (!m_tactical_only) { generate_quiet_moves(); }
             m_state = EMIT_GOOD_QUIET;
             FALLTHROUGH;
         case EMIT_GOOD_QUIET:
@@ -245,22 +247,17 @@ Move_Selector::Iterator Move_Selector::begin() const
                                    m_hash_move,
                                    m_q_cont_hist_stack,
                                    m_c_cont_hist_stack,
-                                   m_mvv_lva_array);
-}
-
-Move_Selector::Iterator Move_Selector::end() const
-{
-    return Move_Selector::Iterator(MOVE_SELECTOR_FSM_STATE::DONE,
-                                   m_chess_board,
-                                   m_hash_move,
-                                   m_q_cont_hist_stack,
-                                   m_c_cont_hist_stack,
-                                   m_mvv_lva_array);
+                                   m_mvv_lva_array,
+                                   m_tactical_only);
 }
 
 Move_Selector::Move_Selector(const Chess_Board& cb,
-                             const Chess_Move&  hash_move) :
-    m_chess_board(cb), m_hash_move(hash_move)
+                             const Chess_Move&  hash_move,
+                             const bool         tactical_only) :
+    m_chess_board(cb),
+    m_hash_move((tactical_only && hash_move.is_quiet_move()) ? Chess_Move {}
+                                                             : hash_move),
+    m_tactical_only(tactical_only)
 {
 }
 

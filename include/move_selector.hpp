@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <iterator>
 #include "chess_board.hpp"
 #include "chess_move.hpp"
 #include "globals.hpp"
@@ -53,15 +54,22 @@ class Move_Selector
                      q_cont_hist_stack,
                  Optional_Reference<const Search_Capture_Cont_Hist_Stack>
                                       c_cont_hist_stack,
-                 const MVV_LVA_Array& mvv_lva_array);
+                 const MVV_LVA_Array& mvv_lva_array,
+                 bool                 tactical_only = false);
         const Chess_Move& operator*() const;
         Iterator&         operator++();
         bool              operator==(const Iterator& other) const;
         bool              operator!=(const Iterator& other) const;
 
+        bool operator==(std::default_sentinel_t) const
+        {
+            return m_state == DONE;
+        }
+
       private:
 
         MOVE_SELECTOR_FSM_STATE m_state;
+        bool                    m_tactical_only;
 
         const Chess_Board& m_chess_board;
 
@@ -100,9 +108,11 @@ class Move_Selector
 
     Iterator begin() const;
 
-    Iterator end() const;
+    std::default_sentinel_t end() const { return {}; }
 
-    Move_Selector(const Chess_Board& cb, const Chess_Move& hash_move);
+    Move_Selector(const Chess_Board& cb,
+                  const Chess_Move&  hash_move,
+                  bool               tactical_only = false);
     Move_Selector(const Chess_Board&                    cb,
                   const Chess_Move&                     hash_move,
                   const Search_Quiet_Cont_Hist_Stack&   q_cont_hist_stack,
@@ -110,9 +120,9 @@ class Move_Selector
 
   private:
 
-    const Chess_Board&    m_chess_board;
-    Chess_Move            m_hash_move;
-    Moves_Bitboard_Matrix m_moves_matrix;
+    const Chess_Board& m_chess_board;
+    Chess_Move         m_hash_move;
+    bool               m_tactical_only = false;
 
     const Optional_Reference<const Search_Quiet_Cont_Hist_Stack>
         m_q_cont_hist_stack;
