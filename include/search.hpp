@@ -15,8 +15,6 @@
 #include "history.hpp"
 #include "threads.hpp"
 
-constexpr Depth_Int MAX_SEARCH_DEPTH_SOFT_LIMIT = 256;
-
 constexpr Depth_Int QUIESCENCE_SEARCH_DEPTH = 0;
 
 constexpr Matrex_FP_Int NULL_WINDOW_SIZE = Matrex_FP_Int::from_integer(1);
@@ -191,11 +189,6 @@ struct Aspiration_Window
 
     bool is_result_in_window() { return (!(is_fail_low() || is_fail_high())); }
 };
-
-using Search_Quiet_Cont_Hist_Stack =
-    Quiet_Continuation_History_Stack<MAX_SEARCH_DEPTH_SOFT_LIMIT>;
-using Search_Capture_Cont_Hist_Stack =
-    Capture_Continuation_History_Stack<MAX_SEARCH_DEPTH_SOFT_LIMIT>;
 
 struct Search_Worker_History
 {

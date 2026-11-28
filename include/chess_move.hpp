@@ -147,6 +147,8 @@ struct Chess_Move
             && (m.is_promotion == is_promotion);
     }
 
+    bool has_move() const { return !is_same_move(Chess_Move {}); }
+
     // All comparison operators for chess moves are based on the score they
     // recieve from move ordering.
     inline auto operator<=>(const Chess_Move& other) const

@@ -40,6 +40,8 @@ constexpr std::string_view ENGINE_VERSION = "0.0.1";
 // will only be used if it is a debug build of Matrex.
 #define MAYBE_UNUSED [[maybe_unused]]
 
+#define FALLTHROUGH [[fallthrough]]
+
 // Pads structures laid out in memory so that each structure represents a single
 // cache line. This issue is mainly concerning with multi-threaded code - if a
 // single core writes to structure X and another core reads from structure Y if
