@@ -108,6 +108,7 @@ void Move_Selector::Iterator::generate_tactical_moves()
                        end,
                        [this](Chess_Move& move)
                        {
+                           if (move.score <= 0) { return false; }
                            move.see_score = m_see.evaluate(move, 1);
                            return (move.see_score >= 0);
                        });
@@ -155,6 +156,7 @@ void Move_Selector::Iterator::generate_quiet_moves()
                        end,
                        [this](Chess_Move& move)
                        {
+                           if (move.score <= 0) { return false; }
                            move.see_score = m_see.evaluate(move, 1);
                            return (move.see_score >= 0);
                        });
