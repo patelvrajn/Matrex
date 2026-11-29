@@ -24,6 +24,10 @@ Move_Selector::Iterator::Iterator(
     m_see(cb),
     m_mvv_lva_array(mvv_lva_array)
 {
+    // SEE score heavily depends on the position so don't use a TT move's SEE 
+    // score.
+    m_hash_move.see_score = UNKNOWN_SEE_SCORE;
+
     if (m_state != DONE) { advance_fsm(); }
 }
 
@@ -102,8 +106,11 @@ void Move_Selector::Iterator::generate_tactical_moves()
     const auto good_capture_end =
         std::partition(quiet_promotion_end,
                        end,
-                       [this](const Chess_Move& move)
-                       { return m_see.evaluate(move, 1) >= 0; });
+                       [this](Chess_Move& move)
+                       {
+                           move.see_score = m_see.evaluate(move, 1);
+                           return (move.see_score >= 0);
+                       });
 
     const std::array boundaries = {begin,
                                    capturing_promotion_end,
@@ -146,8 +153,11 @@ void Move_Selector::Iterator::generate_quiet_moves()
     const auto good_quiet_end =
         std::partition(begin,
                        end,
-                       [this](const Chess_Move& move)
-                       { return m_see.evaluate(move, 1) >= 0; });
+                       [this](Chess_Move& move)
+                       {
+                           move.see_score = m_see.evaluate(move, 1);
+                           return (move.see_score >= 0);
+                       });
 
     const std::array boundaries = {begin, good_quiet_end, end};
 

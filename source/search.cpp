@@ -365,7 +365,9 @@ Search_Work::negamax(Chess_Board&                    position,
                                   is_side_to_move_in_check,
                                   is_first_move))
         {
-            const auto see_evaluation = see.evaluate(move, 1);
+            const auto see_evaluation = move.see_score == UNKNOWN_SEE_SCORE
+                                            ? see.evaluate(move, 1)
+                                            : move.see_score;
 
             if (see_evaluation < see.negamax_threshold(depth)) { continue; }
         }
@@ -838,7 +840,9 @@ Search_Engine_Result Search_Work::quiescence(Chess_Board& position,
         // Static Exchange Evaluation Pruning
         if (should_do_see_pruning(best_score, is_side_to_move_in_check))
         {
-            const auto see_evaluation = see.evaluate(move, 1);
+            const auto see_evaluation = move.see_score == UNKNOWN_SEE_SCORE
+                                            ? see.evaluate(move, 1)
+                                            : move.see_score;
 
             if (see_evaluation < see.quiescence_threshold()) { continue; }
         }

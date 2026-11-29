@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <iostream>
+#include <limits>
 
 #include "globals.hpp"
 #include "score.hpp"
@@ -12,6 +13,8 @@ constexpr std::size_t MAXIMUM_NUM_OF_MOVES_IN_A_POSITION = 256;
 constexpr std::size_t PRINCIPAL_VARIATION_LIST_CAPACITY  = 256;
 
 typedef int16_t Move_Score; // Not the same as a search evaluation score.
+
+constexpr Move_Score UNKNOWN_SEE_SCORE = std::numeric_limits<Move_Score>::min();
 
 struct Chess_Move
 {
@@ -31,6 +34,7 @@ struct Chess_Move
     bool       is_promotion                     : 1;  // 53
     uint16_t   padding                          : 11; // 64
     Move_Score score;                                 // 80
+    Move_Score see_score = UNKNOWN_SEE_SCORE;
 
     static Chess_Move reversible_move(const PIECES piece,
                                       const Square source,
