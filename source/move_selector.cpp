@@ -113,17 +113,7 @@ void Move_Selector::Iterator::generate_tactical_moves()
                            return (move.see_score >= 0);
                        });
 
-    const std::array boundaries = {begin,
-                                   capturing_promotion_end,
-                                   quiet_promotion_end,
-                                   good_capture_end,
-                                   end};
-
-    // Sort each partition by move score.
-    for (std::size_t i = 1; i < boundaries.size(); ++i)
-    {
-        std::sort(boundaries[i - 1], boundaries[i], std::greater<Chess_Move>());
-    }
+    std::sort(begin, capturing_promotion_end, std::greater<Chess_Move>());
 
     m_capturing_promotion_end = capturing_promotion_end - begin;
     m_quiet_promotion_end     = quiet_promotion_end - begin;
@@ -161,13 +151,7 @@ void Move_Selector::Iterator::generate_quiet_moves()
                            return (move.see_score >= 0);
                        });
 
-    const std::array boundaries = {begin, good_quiet_end, end};
-
-    // Sort each partition by move score.
-    for (std::size_t i = 1; i < boundaries.size(); ++i)
-    {
-        std::sort(boundaries[i - 1], boundaries[i], std::greater<Chess_Move>());
-    }
+    std::sort(begin, good_quiet_end, std::greater<Chess_Move>());
 
     m_good_quiet_end = good_quiet_end - begin;
 }
@@ -197,6 +181,10 @@ void Move_Selector::Iterator::advance_fsm()
                 return;
             }
 
+            std::sort(m_tactical_move_list.begin() + m_capturing_promotion_end,
+                      m_tactical_move_list.begin() + m_quiet_promotion_end,
+                      std::greater<Chess_Move>());
+
             m_state = EMIT_QUIET_PROMOTION;
             FALLTHROUGH;
         case EMIT_QUIET_PROMOTION:
@@ -205,6 +193,10 @@ void Move_Selector::Iterator::advance_fsm()
                 m_current_move = m_tactical_move_list[++m_tactical_move_index];
                 return;
             }
+
+            std::sort(m_tactical_move_list.begin() + m_quiet_promotion_end,
+                      m_tactical_move_list.begin() + m_good_capture_end,
+                      std::greater<Chess_Move>());
 
             m_state = EMIT_GOOD_CAPTURE;
             FALLTHROUGH;
@@ -228,6 +220,10 @@ void Move_Selector::Iterator::advance_fsm()
                 return;
             }
 
+            std::sort(m_tactical_move_list.begin() + m_good_capture_end,
+                      m_tactical_move_list.end(),
+                      std::greater<Chess_Move>());
+
             m_state = EMIT_BAD_CAPTURE;
             FALLTHROUGH;
         case EMIT_BAD_CAPTURE:
@@ -235,6 +231,13 @@ void Move_Selector::Iterator::advance_fsm()
             {
                 m_current_move = m_tactical_move_list[++m_tactical_move_index];
                 return;
+            }
+
+            if (!m_tactical_only)
+            {
+                std::sort(m_quiet_move_list.begin() + m_good_quiet_end,
+                          m_quiet_move_list.end(),
+                          std::greater<Chess_Move>());
             }
 
             m_state = EMIT_BAD_QUIET;
