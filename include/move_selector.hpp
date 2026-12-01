@@ -50,6 +50,8 @@ class Move_Selector
         Iterator(const MOVE_SELECTOR_FSM_STATE state,
                  const Chess_Board&            cb,
                  const Chess_Move&             hash_move,
+                 Move_Generation_List&         tactical_moves,
+                 Move_Generation_List&         quiet_moves,
                  Optional_Reference<const Search_Quiet_Cont_Hist_Stack>
                      q_cont_hist_stack,
                  Optional_Reference<const Search_Capture_Cont_Hist_Stack>
@@ -71,14 +73,12 @@ class Move_Selector
         MOVE_SELECTOR_FSM_STATE m_state;
         bool                    m_tactical_only;
 
-        const Chess_Board& m_chess_board;
-
         Chess_Move m_hash_move;
 
         Chess_Move m_current_move;
 
-        Move_Generation_List m_tactical_move_list;
-        Move_Generation_List m_quiet_move_list;
+        Move_Generation_List& m_tactical_move_list;
+        Move_Generation_List& m_quiet_move_list;
 
         int16_t m_tactical_move_index;
         int16_t m_quiet_move_index;
@@ -106,9 +106,15 @@ class Move_Selector
         void generate_quiet_moves();
     };
 
-    Iterator begin() const;
+    Iterator begin();
 
     std::default_sentinel_t end() const { return {}; }
+
+    bool empty() const
+    {
+        return ((m_tactical_move_list.get_max_index() < 0)
+                && (m_quiet_move_list.get_max_index() < 0));
+    }
 
     const Moves_Bitboard_Matrix& get_moves_matrix() const
     {
@@ -129,6 +135,8 @@ class Move_Selector
     Chess_Move            m_hash_move;
     bool                  m_tactical_only = false;
     Moves_Bitboard_Matrix m_moves_matrix;
+    Move_Generation_List  m_tactical_move_list;
+    Move_Generation_List  m_quiet_move_list;
 
     const Optional_Reference<const Search_Quiet_Cont_Hist_Stack>
         m_q_cont_hist_stack;

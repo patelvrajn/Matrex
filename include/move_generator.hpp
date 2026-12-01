@@ -193,32 +193,36 @@ class Move_Generator
         generate_all_moves_impl<gen_type>(side, output, matrix_output);
     }
 
-    // Match the candidate while generating the matrix; do not store moves.
     template <MOVE_GENERATION_TYPE gen_type>
     bool generate_all_moves(Moves_Bitboard_Matrix& matrix_output,
+                            Move_Generation_List&  tactical_moves,
+                            Move_Generation_List&  quiet_moves,
                             const Chess_Move&      candidate)
     {
-        if (!candidate.has_move())
+        struct Move_Collector
         {
-            generate_all_moves<gen_type>(matrix_output);
-            return false;
-        }
+            Move_Generation_List& tactical_moves;
+            Move_Generation_List& quiet_moves;
 
-        struct Move_Matcher
-        {
             const Chess_Move& candidate;
-            bool              found = false;
+            bool              found;
 
             void append(const Chess_Move& move)
             {
+                (move.is_noisy_move() ? tactical_moves : quiet_moves)
+                    .append(move);
                 found = found || move.is_same_move(candidate);
             }
-        } output {candidate};
+        } output {tactical_moves,
+                  quiet_moves,
+                  candidate,
+                  !candidate.has_move()};
 
         generate_all_moves_impl<gen_type>(m_chess_board.get_side_to_move(),
                                           output,
                                           matrix_output);
-        return output.found;
+
+        return candidate.has_move() && output.found;
     }
 
     template <MOVE_GENERATION_TYPE gen_type>

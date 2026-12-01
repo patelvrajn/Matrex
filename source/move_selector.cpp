@@ -8,15 +8,18 @@ Move_Selector::Iterator::Iterator(
     const MOVE_SELECTOR_FSM_STATE                            state,
     const Chess_Board&                                       cb,
     const Chess_Move&                                        hash_move,
+    Move_Generation_List&                                    tactical_moves,
+    Move_Generation_List&                                    quiet_moves,
     Optional_Reference<const Search_Quiet_Cont_Hist_Stack>   q_cont_hist_stack,
     Optional_Reference<const Search_Capture_Cont_Hist_Stack> c_cont_hist_stack,
     const MVV_LVA_Array&                                     mvv_lva_array,
     const bool                                               tactical_only) :
     m_state(state),
     m_tactical_only(tactical_only),
-    m_chess_board(cb),
     m_hash_move(hash_move),
     m_current_move(m_hash_move),
+    m_tactical_move_list(tactical_moves),
+    m_quiet_move_list(quiet_moves),
     m_tactical_move_index(-1),
     m_quiet_move_index(-1),
     m_q_cont_hist_stack(q_cont_hist_stack),
@@ -24,7 +27,7 @@ Move_Selector::Iterator::Iterator(
     m_see(cb),
     m_mvv_lva_array(mvv_lva_array)
 {
-    // SEE score heavily depends on the position so don't use a TT move's SEE 
+    // SEE score heavily depends on the position so don't use a TT move's SEE
     // score.
     m_hash_move.see_score = UNKNOWN_SEE_SCORE;
 
@@ -56,10 +59,6 @@ bool Move_Selector::Iterator::operator!=(
 
 void Move_Selector::Iterator::generate_tactical_moves()
 {
-    Move_Generator(m_chess_board)
-        .generate_all_moves<MOVE_GENERATION_TYPE::TACTICAL>(
-            m_tactical_move_list);
-
     // Remove the hash move from the list, we have already emitted the hash move
     // at this point.
     const auto end = std::remove_if(m_tactical_move_list.begin(),
@@ -122,9 +121,6 @@ void Move_Selector::Iterator::generate_tactical_moves()
 
 void Move_Selector::Iterator::generate_quiet_moves()
 {
-    Move_Generator(m_chess_board)
-        .generate_all_moves<MOVE_GENERATION_TYPE::QUIET>(m_quiet_move_list);
-
     // Remove the hash move from the list, we have already emitted the hash move
     // at this point.
     const auto end = std::remove_if(m_quiet_move_list.begin(),
@@ -140,16 +136,19 @@ void Move_Selector::Iterator::generate_quiet_moves()
                        : 0;
     }
 
-    const auto begin = m_quiet_move_list.begin();
-    const auto good_quiet_end =
-        std::partition(begin,
-                       end,
-                       [this](Chess_Move& move)
-                       {
-                           if (move.score <= 0) { return false; }
-                           move.see_score = m_see.evaluate(move, 1);
-                           return (move.see_score >= 0);
-                       });
+    const auto begin          = m_quiet_move_list.begin();
+    const auto good_quiet_end = std::partition(begin,
+                                               end,
+                                               [this](Chess_Move& move)
+                                               {
+                                                   if (move.score <= 0)
+                                                   {
+                                                       return false;
+                                                   }
+                                                   move.see_score =
+                                                       m_see.evaluate(move, 1);
+                                                   return (move.see_score >= 0);
+                                               });
 
     std::sort(begin, good_quiet_end, std::greater<Chess_Move>());
 
@@ -255,11 +254,13 @@ void Move_Selector::Iterator::advance_fsm()
     }
 }
 
-Move_Selector::Iterator Move_Selector::begin() const
+Move_Selector::Iterator Move_Selector::begin()
 {
     return Move_Selector::Iterator(MOVE_SELECTOR_FSM_STATE::EMIT_HASH_MOVE,
                                    m_chess_board,
                                    m_hash_move,
+                                   m_tactical_move_list,
+                                   m_quiet_move_list,
                                    m_q_cont_hist_stack,
                                    m_c_cont_hist_stack,
                                    m_mvv_lva_array,
@@ -301,6 +302,8 @@ void Move_Selector::generate_moves_matrix()
         is_hash_move_legal =
             generator.generate_all_moves<MOVE_GENERATION_TYPE::TACTICAL>(
                 m_moves_matrix,
+                m_tactical_move_list,
+                m_quiet_move_list,
                 m_hash_move);
     }
     else
@@ -308,6 +311,8 @@ void Move_Selector::generate_moves_matrix()
         is_hash_move_legal =
             generator.generate_all_moves<MOVE_GENERATION_TYPE::ALL>(
                 m_moves_matrix,
+                m_tactical_move_list,
+                m_quiet_move_list,
                 m_hash_move);
     }
     if (!is_hash_move_legal) { m_hash_move = Chess_Move {}; }

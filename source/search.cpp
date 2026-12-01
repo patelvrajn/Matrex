@@ -366,8 +366,8 @@ Search_Work::negamax(Chess_Board&                    position,
                                   is_first_move))
         {
             const auto see_evaluation = move.see_score == UNKNOWN_SEE_SCORE
-                                            ? see.evaluate(move, 1)
-                                            : move.see_score;
+                                          ? see.evaluate(move, 1)
+                                          : move.see_score;
 
             if (see_evaluation < see.negamax_threshold(depth)) { continue; }
         }
@@ -714,8 +714,6 @@ Search_Engine_Result Search_Work::quiescence(Chess_Board& position,
                         !is_side_to_move_in_check);
     const auto&   moving_side_matrix = moves.get_moves_matrix();
 
-    auto move_it = moves.begin();
-
     // Generate moves matrix for the opposing side for evaluation purposes.
     const PIECE_COLOR     opposing_side = ~position.get_side_to_move();
     Moves_Bitboard_Matrix opposing_side_matrix;
@@ -725,7 +723,7 @@ Search_Engine_Result Search_Work::quiescence(Chess_Board& position,
 
     // No moves and in check - return mate score. Note, we don't handle
     // stalemates in quiescence search.
-    if ((move_it == moves.end()) && is_side_to_move_in_check)
+    if (moves.empty() && is_side_to_move_in_check)
     {
         const Score mate_score = get_mate_score(is_side_to_move_in_check, ply);
 
@@ -768,7 +766,7 @@ Search_Engine_Result Search_Work::quiescence(Chess_Board& position,
     }
 
     // No tactical moves - return the static evaluation (stand pat).
-    if ((move_it == moves.end()) && (!is_side_to_move_in_check))
+    if (moves.empty() && (!is_side_to_move_in_check))
     {
         // Cache the position's stand pat evaluation in the transposition table.
         transposition_table_entry = {
@@ -833,7 +831,7 @@ Search_Engine_Result Search_Work::quiescence(Chess_Board& position,
 
     Static_Exchange_Evaluator<int64_t> see(position);
 
-    for (; move_it != moves.end(); ++move_it)
+    for (auto move_it = moves.begin(); move_it != moves.end(); ++move_it)
     {
         const Chess_Move& move = *move_it;
 
@@ -841,8 +839,8 @@ Search_Engine_Result Search_Work::quiescence(Chess_Board& position,
         if (should_do_see_pruning(best_score, is_side_to_move_in_check))
         {
             const auto see_evaluation = move.see_score == UNKNOWN_SEE_SCORE
-                                            ? see.evaluate(move, 1)
-                                            : move.see_score;
+                                          ? see.evaluate(move, 1)
+                                          : move.see_score;
 
             if (see_evaluation < see.quiescence_threshold()) { continue; }
         }
