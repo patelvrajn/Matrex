@@ -137,18 +137,8 @@ void Move_Selector::Iterator::generate_quiet_moves()
     }
 
     const auto begin          = m_quiet_move_list.begin();
-    const auto good_quiet_end = std::partition(begin,
-                                               end,
-                                               [this](Chess_Move& move)
-                                               {
-                                                   if (move.score <= 0)
-                                                   {
-                                                       return false;
-                                                   }
-                                                   move.see_score =
-                                                       m_see.evaluate(move, 1);
-                                                   return (move.see_score >= 0);
-                                               });
+    const auto good_quiet_end = std::partition(
+        begin, end, [](const Chess_Move& move) { return move.score > 0; });
 
     std::sort(begin, good_quiet_end, std::greater<Chess_Move>());
 
