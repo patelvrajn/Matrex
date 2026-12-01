@@ -602,7 +602,8 @@ Move_Generator::generate_pawn_promotions(const Square source_square,
         .en_passant_victim_square         = ESQUARE::NO_SQUARE,
         .is_promotion                     = true,
         .padding                          = 0,
-        .score                            = 0};
+        .score                            = 0,
+        .see_score                        = UNKNOWN_SEE_SCORE};
 
     if constexpr ((gen_type == MOVE_GENERATION_TYPE::ALL)
                   || (gen_type == MOVE_GENERATION_TYPE::TACTICAL))
@@ -727,7 +728,8 @@ inline void Move_Generator::generate_single_push_non_promotion_pawn_moves(
                 .en_passant_victim_square         = ESQUARE::NO_SQUARE,
                 .is_promotion                     = false,
                 .padding                          = 0,
-                .score                            = 0};
+                .score                            = 0,
+                .see_score                        = UNKNOWN_SEE_SCORE};
 
             if constexpr ((gen_type == MOVE_GENERATION_TYPE::ALL)
                           || (gen_type == MOVE_GENERATION_TYPE::QUIET))
@@ -798,7 +800,8 @@ Move_Generator::generate_double_push_pawn_moves(const Bitboard pinned,
                 .en_passant_victim_square         = ESQUARE::NO_SQUARE,
                 .is_promotion                     = false,
                 .padding                          = 0,
-                .score                            = 0};
+                .score                            = 0,
+                .see_score                        = UNKNOWN_SEE_SCORE};
 
             if constexpr ((gen_type == MOVE_GENERATION_TYPE::ALL)
                           || (gen_type == MOVE_GENERATION_TYPE::QUIET))
@@ -904,7 +907,8 @@ Move_Generator::generate_en_passant_captures(const Bitboard pinned,
                         (ESQUARE) en_passant_victim_square.get_index(),
                     .is_promotion = false,
                     .padding      = 0,
-                    .score        = 0};
+                    .score        = 0,
+                    .see_score    = UNKNOWN_SEE_SCORE};
 
                 if constexpr ((gen_type == MOVE_GENERATION_TYPE::ALL)
                               || (gen_type == MOVE_GENERATION_TYPE::TACTICAL))
@@ -978,7 +982,8 @@ Move_Generator::generate_non_promotion_pawn_captures(const Bitboard pinned,
                 .en_passant_victim_square         = ESQUARE::NO_SQUARE,
                 .is_promotion                     = false,
                 .padding                          = 0,
-                .score                            = 0};
+                .score                            = 0,
+                .see_score                        = UNKNOWN_SEE_SCORE};
 
             if constexpr ((gen_type == MOVE_GENERATION_TYPE::ALL)
                           || (gen_type == MOVE_GENERATION_TYPE::TACTICAL))
@@ -1104,7 +1109,8 @@ Move_Generator::generate_minor_and_major_piece_moves(const Bitboard pinned,
                 .en_passant_victim_square         = ESQUARE::NO_SQUARE,
                 .is_promotion                     = false,
                 .padding                          = 0,
-                .score                            = 0};
+                .score                            = 0,
+                .see_score                        = UNKNOWN_SEE_SCORE};
 
             if constexpr (gen_type == MOVE_GENERATION_TYPE::TACTICAL)
             {
@@ -1186,7 +1192,8 @@ inline void Move_Generator::generate_king_moves(auto& output,
             .en_passant_victim_square         = ESQUARE::NO_SQUARE,
             .is_promotion                     = false,
             .padding                          = 0,
-            .score                            = 0};
+            .score                            = 0,
+            .see_score                        = UNKNOWN_SEE_SCORE};
 
         if constexpr (gen_type == MOVE_GENERATION_TYPE::TACTICAL)
         {
@@ -1364,7 +1371,8 @@ inline void Move_Generator::generate_castling_moves(const Bitboard pinned,
                 .en_passant_victim_square = ESQUARE::NO_SQUARE,
                 .is_promotion             = false,
                 .padding                  = 0,
-                .score                    = 0};
+                .score                    = 0,
+                .see_score                = UNKNOWN_SEE_SCORE};
 
             if constexpr ((gen_type == MOVE_GENERATION_TYPE::ALL)
                           || (gen_type == MOVE_GENERATION_TYPE::QUIET))

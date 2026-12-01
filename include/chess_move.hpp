@@ -34,7 +34,7 @@ struct Chess_Move
     bool       is_promotion                     : 1;  // 53
     uint16_t   padding                          : 11; // 64
     Move_Score score;                                 // 80
-    Move_Score see_score = UNKNOWN_SEE_SCORE;
+    Move_Score see_score;
 
     static Chess_Move reversible_move(const PIECES piece,
                                       const Square source,
@@ -56,7 +56,8 @@ struct Chess_Move
             .en_passant_victim_square         = static_cast<ESQUARE>(0),
             .is_promotion                     = false,
             .padding                          = 0,
-            .score                            = 0};
+            .score                            = 0,
+            .see_score                        = UNKNOWN_SEE_SCORE};
     }
 
     static Chess_Move null_move()
@@ -78,7 +79,8 @@ struct Chess_Move
             .en_passant_victim_square         = ESQUARE::NO_SQUARE,
             .is_promotion                     = false,
             .padding                          = 0,
-            .score                            = 0};
+            .score                            = 0,
+            .see_score                        = UNKNOWN_SEE_SCORE};
     }
 
     std::string to_coordinate_notation(const bool is_frc) const
