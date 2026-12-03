@@ -40,6 +40,8 @@ constexpr std::string_view ENGINE_VERSION = "0.0.1";
 // will only be used if it is a debug build of Matrex.
 #define MAYBE_UNUSED [[maybe_unused]]
 
+#define FALLTHROUGH [[fallthrough]]
+
 // Pads structures laid out in memory so that each structure represents a single
 // cache line. This issue is mainly concerning with multi-threaded code - if a
 // single core writes to structure X and another core reads from structure Y if
@@ -116,13 +118,6 @@ constexpr uint8_t NUM_OF_UNIQUE_PIECES_PER_PLAYER = 6;
 
 constexpr uint8_t NUM_OF_PAWNS_PER_PLAYER = 8;
 
-enum PIECE_COLOR
-{
-    WHITE,
-    BLACK,
-    NO_COLOR
-};
-
 constexpr PIECE_COLOR& operator++(PIECE_COLOR& c)
 {
     const int8_t value = static_cast<int8_t>(c) + 1;
@@ -182,6 +177,12 @@ struct Placed_Piece
     PIECE_COLOR color  = PIECE_COLOR::NO_COLOR;
     PIECES      piece  = PIECES::NO_PIECE;
     Square      square = NO_SQUARE_OBJ;
+
+    bool is_slider() const
+    {
+        return ((piece == PIECES::BISHOP) || (piece == PIECES::ROOK)
+                || (piece == PIECES::QUEEN));
+    }
 
     bool operator==(const Placed_Piece& other) const
     {

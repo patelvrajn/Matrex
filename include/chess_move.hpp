@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <iostream>
+#include <limits>
 
 #include "globals.hpp"
 #include "score.hpp"
@@ -12,6 +13,8 @@ constexpr std::size_t MAXIMUM_NUM_OF_MOVES_IN_A_POSITION = 256;
 constexpr std::size_t PRINCIPAL_VARIATION_LIST_CAPACITY  = 256;
 
 typedef int16_t Move_Score; // Not the same as a search evaluation score.
+
+constexpr Move_Score UNKNOWN_SEE_SCORE = std::numeric_limits<Move_Score>::min();
 
 struct Chess_Move
 {
@@ -31,6 +34,7 @@ struct Chess_Move
     bool       is_promotion                     : 1;  // 53
     uint16_t   padding                          : 11; // 64
     Move_Score score;                                 // 80
+    Move_Score see_score;
 
     static Chess_Move reversible_move(const PIECES piece,
                                       const Square source,
@@ -52,7 +56,8 @@ struct Chess_Move
             .en_passant_victim_square         = static_cast<ESQUARE>(0),
             .is_promotion                     = false,
             .padding                          = 0,
-            .score                            = 0};
+            .score                            = 0,
+            .see_score                        = UNKNOWN_SEE_SCORE};
     }
 
     static Chess_Move null_move()
@@ -74,7 +79,8 @@ struct Chess_Move
             .en_passant_victim_square         = ESQUARE::NO_SQUARE,
             .is_promotion                     = false,
             .padding                          = 0,
-            .score                            = 0};
+            .score                            = 0,
+            .see_score                        = UNKNOWN_SEE_SCORE};
     }
 
     std::string to_coordinate_notation(const bool is_frc) const
@@ -146,6 +152,8 @@ struct Chess_Move
             && (m.en_passant_victim_square == en_passant_victim_square)
             && (m.is_promotion == is_promotion);
     }
+
+    bool has_move() const { return !is_same_move(Chess_Move {}); }
 
     // All comparison operators for chess moves are based on the score they
     // recieve from move ordering.

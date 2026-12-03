@@ -7,15 +7,13 @@
 #include "cuckoo_reversible_move_table.hpp"
 #include "fixed_point.hpp"
 #include "move_generator.hpp"
-#include "move_ordering.hpp"
+#include "move_selector.hpp"
 #include "score.hpp"
 #include "timer.hpp"
 #include "transposition_table.hpp"
 #include "correction_history_table.hpp"
 #include "history.hpp"
 #include "threads.hpp"
-
-constexpr Depth_Int MAX_SEARCH_DEPTH_SOFT_LIMIT = 256;
 
 constexpr Depth_Int QUIESCENCE_SEARCH_DEPTH = 0;
 
@@ -192,11 +190,6 @@ struct Aspiration_Window
     bool is_result_in_window() { return (!(is_fail_low() || is_fail_high())); }
 };
 
-using Search_Quiet_Cont_Hist_Stack =
-    Quiet_Continuation_History_Stack<MAX_SEARCH_DEPTH_SOFT_LIMIT>;
-using Search_Capture_Cont_Hist_Stack =
-    Capture_Continuation_History_Stack<MAX_SEARCH_DEPTH_SOFT_LIMIT>;
-
 struct Search_Worker_History
 {
     Correction_History_Tables<CORRECTION_HISTORY_TABLE_SIZE> correction;
@@ -330,9 +323,7 @@ class Search_Work : public Thread_Job
     Search_Engine_Result
     quiescence(Chess_Board& position, Depth_Int ply, Score alpha, Score beta);
 
-    template <std::size_t CONT_HIST_STACK_SIZE>
-    inline Score get_mate_score(const Move_Ordering<CONT_HIST_STACK_SIZE>& mo,
-                                const Depth_Int                            ply);
+    inline Score get_mate_score(bool is_side_to_move_in_check, Depth_Int ply);
 
     inline bool
     should_use_transposition_table_score(const bool      is_pv,
@@ -389,14 +380,12 @@ class Search_Work : public Thread_Job
                                             const bool is_side_to_move_in_check,
                                             const bool is_first_move);
 
-    inline bool should_do_see_pruning(const Chess_Move& move,
-                                      const Score       best_score,
-                                      const bool is_side_to_move_in_check,
-                                      const bool is_first_move);
+    inline bool should_do_see_pruning(const Score best_score,
+                                      const bool  is_side_to_move_in_check,
+                                      const bool  is_first_move);
 
-    inline bool should_do_see_pruning(const Chess_Move& move,
-                                      const Score       best_score,
-                                      const bool is_side_to_move_in_check);
+    inline bool should_do_see_pruning(const Score best_score,
+                                      const bool  is_side_to_move_in_check);
 
     inline bool should_do_quiet_history_pruning(
         const Search_Quiet_Cont_Hist_Stack& q_cont_hist_stack,
@@ -449,16 +438,14 @@ inline uint64_t Search_Engine::get_node_count()
     return m_num_of_nodes_searched;
 }
 
-template <std::size_t CONT_HIST_STACK_SIZE>
-inline Score
-Search_Work::get_mate_score(const Move_Ordering<CONT_HIST_STACK_SIZE>& mo,
-                            Depth_Int                                  ply)
+inline Score Search_Work::get_mate_score(const bool is_side_to_move_in_check,
+                                         const Depth_Int ply)
 {
     Score mate_score;
 
     // The side to move is in check and has no legal moves means they are in a
     // losing mating net specifically a checkmate at this depth.
-    if (mo.is_side_to_move_in_check())
+    if (is_side_to_move_in_check)
     {
         mate_score = Score::from_int(
             FP_LOSING_MATE_MIN
@@ -562,26 +549,22 @@ Search_Work::should_do_move_loop_pruning(const Score best_score,
 }
 
 inline bool
-Search_Work::should_do_see_pruning(const Chess_Move& move,
-                                   const Score       best_score,
-                                   const bool        is_side_to_move_in_check,
-                                   const bool        is_first_move)
+Search_Work::should_do_see_pruning(const Score best_score,
+                                   const bool  is_side_to_move_in_check,
+                                   const bool  is_first_move)
 {
-    return (move.is_capture
-            && should_do_move_loop_pruning(best_score,
-                                           is_side_to_move_in_check,
-                                           is_first_move));
+    return (should_do_move_loop_pruning(best_score,
+                                        is_side_to_move_in_check,
+                                        is_first_move));
 }
 
 inline bool
-Search_Work::should_do_see_pruning(const Chess_Move& move,
-                                   const Score       best_score,
-                                   const bool        is_side_to_move_in_check)
+Search_Work::should_do_see_pruning(const Score best_score,
+                                   const bool  is_side_to_move_in_check)
 {
-    return (move.is_capture
-            && should_do_move_loop_pruning(best_score,
-                                           is_side_to_move_in_check,
-                                           false));
+    return (should_do_move_loop_pruning(best_score,
+                                        is_side_to_move_in_check,
+                                        false));
 }
 
 inline bool Search_Work::should_do_quiet_history_pruning(
