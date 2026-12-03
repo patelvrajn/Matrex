@@ -222,21 +222,20 @@ Search_Work::negamax(Chess_Board&                    position,
     // otherwise.
     Score_Bound_Type score_bound = Score_Bound_Type::UPPER_BOUND;
 
-    Move_Ordering mo(position,
-                     transposition_table_entry.best_move,
-                     q_cont_hist_stack,
-                     c_cont_hist_stack);
-    mo.generate_moves<MOVE_GENERATION_TYPE::ALL>();
+    const bool is_side_to_move_in_check =
+        Move_Generator(position).is_side_to_move_in_check();
+    Move_Selector moves(position,
+                        transposition_table_entry.best_move,
+                        q_cont_hist_stack,
+                        c_cont_hist_stack);
+    const auto&   moving_side_matrix = moves.get_moves_matrix();
 
-    Move_Generation_List& moves = mo.get_sorted_moves();
-
-    Moves_Bitboard_Matrix& moving_side_matrix = mo.get_moves_matrix();
-    const bool is_side_to_move_in_check       = mo.is_side_to_move_in_check();
+    auto move_it = moves.begin();
 
     // No legal moves available, return the appropriate mate or draw score.
-    if (moves.get_max_index() == -1)
+    if (move_it == moves.end())
     {
-        const Score mate_score = get_mate_score(mo, ply);
+        const Score mate_score = get_mate_score(is_side_to_move_in_check, ply);
 
         // Cache the position's mate evaluation in the transposition table.
         transposition_table_entry = {
@@ -282,15 +281,15 @@ Search_Work::negamax(Chess_Board&                    position,
     // affect the best move of the parent.
     if ((!constraints.should_ignore_time) && timer_expired_during_search)
     {
-        return {moves[0], Score(FP_POSITIVE_INFINITY)};
+        return {*move_it, Score(FP_POSITIVE_INFINITY)};
     }
 
     // Generate moves matrix for the opposing side for evaluation purposes.
     const PIECE_COLOR     opposing_side = ~position.get_side_to_move();
     Moves_Bitboard_Matrix opposing_side_matrix;
-    Move_Generator        mg(position);
-    mg.generate_all_moves<MOVE_GENERATION_TYPE::ALL>(opposing_side,
-                                                     opposing_side_matrix);
+    Move_Generator(position).generate_all_moves<MOVE_GENERATION_TYPE::ALL>(
+        opposing_side,
+        opposing_side_matrix);
 
     const Evaluator e(TUNED_EVALUATION_WEIGHTS,
                       position,
@@ -357,14 +356,18 @@ Search_Work::negamax(Chess_Board&                    position,
 
     bool    is_first_move = true;
     uint8_t move_index    = 0;
-    for (const Chess_Move& move : moves)
+    for (; move_it != moves.end(); ++move_it)
     {
+        const Chess_Move& move = *move_it;
+
         // Static Exchange Evaluation Pruning
         if (should_do_see_pruning(best_score,
                                   is_side_to_move_in_check,
                                   is_first_move))
         {
-            const auto see_evaluation = see.evaluate(move, 1);
+            const auto see_evaluation = move.see_score == UNKNOWN_SEE_SCORE
+                                          ? see.evaluate(move, 1)
+                                          : move.see_score;
 
             if (see_evaluation < see.negamax_threshold(depth)) { continue; }
         }
@@ -704,34 +707,25 @@ Search_Engine_Result Search_Work::quiescence(Chess_Board& position,
     // // out otherwise.
     Score_Bound_Type score_bound = Score_Bound_Type::UPPER_BOUND;
 
-    // Generate sorted tactical moves in the current position if not in
-    // check, if in check, we need all moves because it is not guaranteed
-    // that at least one tactical move is a check evasion move.
-    Move_Ordering<0> mo(position, transposition_table_entry.best_move);
-    const bool       is_side_to_move_in_check = mo.is_side_to_move_in_check();
-    if (is_side_to_move_in_check)
-    {
-        mo.generate_moves<MOVE_GENERATION_TYPE::ALL>();
-    }
-    else
-    {
-        mo.generate_moves<MOVE_GENERATION_TYPE::TACTICAL>();
-    }
-    Move_Generation_List&  moves              = mo.get_sorted_moves();
-    Moves_Bitboard_Matrix& moving_side_matrix = mo.get_moves_matrix();
+    const bool is_side_to_move_in_check =
+        Move_Generator(position).is_side_to_move_in_check();
+    Move_Selector moves(position,
+                        transposition_table_entry.best_move,
+                        !is_side_to_move_in_check);
+    const auto&   moving_side_matrix = moves.get_moves_matrix();
 
     // Generate moves matrix for the opposing side for evaluation purposes.
     const PIECE_COLOR     opposing_side = ~position.get_side_to_move();
     Moves_Bitboard_Matrix opposing_side_matrix;
-    Move_Generator        mg(position);
-    mg.generate_all_moves<MOVE_GENERATION_TYPE::ALL>(opposing_side,
-                                                     opposing_side_matrix);
+    Move_Generator(position).generate_all_moves<MOVE_GENERATION_TYPE::ALL>(
+        opposing_side,
+        opposing_side_matrix);
 
     // No moves and in check - return mate score. Note, we don't handle
     // stalemates in quiescence search.
-    if ((moves.get_max_index() == -1) && is_side_to_move_in_check)
+    if (moves.empty() && is_side_to_move_in_check)
     {
-        const Score mate_score = get_mate_score(mo, ply);
+        const Score mate_score = get_mate_score(is_side_to_move_in_check, ply);
 
         // Cache the position's mate evaluation in the transposition table.
         transposition_table_entry = {
@@ -772,7 +766,7 @@ Search_Engine_Result Search_Work::quiescence(Chess_Board& position,
     }
 
     // No tactical moves - return the static evaluation (stand pat).
-    if ((moves.get_max_index() == -1) && (!is_side_to_move_in_check))
+    if (moves.empty() && (!is_side_to_move_in_check))
     {
         // Cache the position's stand pat evaluation in the transposition table.
         transposition_table_entry = {
@@ -837,12 +831,16 @@ Search_Engine_Result Search_Work::quiescence(Chess_Board& position,
 
     Static_Exchange_Evaluator<int64_t> see(position);
 
-    for (const Chess_Move& move : moves)
+    for (auto move_it = moves.begin(); move_it != moves.end(); ++move_it)
     {
+        const Chess_Move& move = *move_it;
+
         // Static Exchange Evaluation Pruning
         if (should_do_see_pruning(best_score, is_side_to_move_in_check))
         {
-            const auto see_evaluation = see.evaluate(move, 1);
+            const auto see_evaluation = move.see_score == UNKNOWN_SEE_SCORE
+                                          ? see.evaluate(move, 1)
+                                          : move.see_score;
 
             if (see_evaluation < see.quiescence_threshold()) { continue; }
         }
