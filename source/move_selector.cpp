@@ -57,7 +57,7 @@ bool Move_Selector::Iterator::operator!=(
     return (other.m_state != m_state);
 }
 
-void Move_Selector::Iterator::generate_tactical_moves()
+void Move_Selector::Iterator::partition_and_score_tactical_moves()
 {
     // Remove the hash move from the list, we have already emitted the hash move
     // at this point.
@@ -119,7 +119,7 @@ void Move_Selector::Iterator::generate_tactical_moves()
     m_good_capture_end        = good_capture_end - begin;
 }
 
-void Move_Selector::Iterator::generate_quiet_moves()
+void Move_Selector::Iterator::partition_and_score_quiet_moves()
 {
     // Remove the hash move from the list, we have already emitted the hash move
     // at this point.
@@ -136,9 +136,11 @@ void Move_Selector::Iterator::generate_quiet_moves()
                        : 0;
     }
 
-    const auto begin          = m_quiet_move_list.begin();
-    const auto good_quiet_end = std::partition(
-        begin, end, [](const Chess_Move& move) { return move.score > 0; });
+    const auto begin = m_quiet_move_list.begin();
+    const auto good_quiet_end =
+        std::partition(begin,
+                       end,
+                       [](const Chess_Move& move) { return move.score > 0; });
 
     std::sort(begin, good_quiet_end, std::greater<Chess_Move>());
 
@@ -150,7 +152,7 @@ void Move_Selector::Iterator::advance_fsm()
     switch (m_state)
     {
         case EMIT_HASH_MOVE:
-            m_state = GENERATE_TACTICAL_MOVES;
+            m_state = PARTITION_AND_SCORE_TACTICAL_MOVES;
 
             if (m_hash_move.has_move())
             {
@@ -159,8 +161,8 @@ void Move_Selector::Iterator::advance_fsm()
             }
 
             FALLTHROUGH;
-        case GENERATE_TACTICAL_MOVES:
-            generate_tactical_moves();
+        case PARTITION_AND_SCORE_TACTICAL_MOVES:
+            partition_and_score_tactical_moves();
             m_state = EMIT_CAPTURING_PROMOTION;
             FALLTHROUGH;
         case EMIT_CAPTURING_PROMOTION:
@@ -196,10 +198,10 @@ void Move_Selector::Iterator::advance_fsm()
                 return;
             }
 
-            m_state = GENERATE_QUIET_MOVES;
+            m_state = PARTITION_AND_SCORE_QUIET_MOVES;
             FALLTHROUGH;
-        case GENERATE_QUIET_MOVES:
-            if (!m_tactical_only) { generate_quiet_moves(); }
+        case PARTITION_AND_SCORE_QUIET_MOVES:
+            if (!m_tactical_only) { partition_and_score_quiet_moves(); }
             m_state = EMIT_GOOD_QUIET;
             FALLTHROUGH;
         case EMIT_GOOD_QUIET:

@@ -28,11 +28,11 @@ using Search_Capture_Cont_Hist_Stack =
 enum MOVE_SELECTOR_FSM_STATE
 {
     EMIT_HASH_MOVE,
-    GENERATE_TACTICAL_MOVES,
+    PARTITION_AND_SCORE_TACTICAL_MOVES,
     EMIT_CAPTURING_PROMOTION,
     EMIT_QUIET_PROMOTION,
     EMIT_GOOD_CAPTURE,
-    GENERATE_QUIET_MOVES,
+    PARTITION_AND_SCORE_QUIET_MOVES,
     EMIT_GOOD_QUIET,
     EMIT_BAD_CAPTURE,
     EMIT_BAD_QUIET,
@@ -102,8 +102,8 @@ class Move_Selector
 
         void advance_fsm();
 
-        void generate_tactical_moves();
-        void generate_quiet_moves();
+        void partition_and_score_tactical_moves();
+        void partition_and_score_quiet_moves();
     };
 
     Iterator begin();
