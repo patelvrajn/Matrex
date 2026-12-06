@@ -205,6 +205,12 @@ Search_Work::negamax(Chess_Board&                    position,
                 transposition_table_entry.score};
     }
 
+    // Internal Iterative Reductions
+    if (!did_transposition_table_hit)
+    {
+        --depth;
+    }
+
     // Base case: if depth is 0, perform quiescence search.
     if (depth <= QUIESCENCE_SEARCH_DEPTH)
     {
