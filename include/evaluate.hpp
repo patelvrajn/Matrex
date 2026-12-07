@@ -164,17 +164,25 @@ class Evaluator
     }();
 
     inline static const Multi_Array<Non_Linear_Response_Table,
-                                    NUM_OF_GAME_PHASES>
+                                    NUM_OF_GAME_PHASES,
+                                    NUM_OF_PLAYERS>
         m_pawn_island_files_nlr_tables = []
     {
-        Multi_Array<Non_Linear_Response_Table, NUM_OF_GAME_PHASES> tables;
+        Multi_Array<Non_Linear_Response_Table,
+                    NUM_OF_GAME_PHASES,
+                    NUM_OF_PLAYERS>
+            tables;
         for (std::size_t phase = 0; phase < NUM_OF_GAME_PHASES; ++phase)
         {
             const auto& parameters =
                 (phase == MIDDLE_GAME)
                     ? TUNED_MIDDLE_GAME_PAWN_ISLAND_FILES_NLR_WEIGHTS
                     : TUNED_END_GAME_PAWN_ISLAND_FILES_NLR_WEIGHTS;
-            tables[phase] = Non_Linear_Response_Table(parameters);
+            for (std::size_t side = 0; side < NUM_OF_PLAYERS; ++side)
+            {
+                tables[phase][side] =
+                    Non_Linear_Response_Table(parameters[side]);
+            }
         }
         return tables;
     }();
@@ -635,8 +643,9 @@ inline T Evaluator<T>::pawn_island_files_score() const
 
                 placements +=
                     m_weights[phase]
-                        .pawn_island_files_table[west_empty][first_file]
-                                                [file - 1][east_empty];
+                        .pawn_island_files_tables[moving_side][west_empty]
+                                                 [first_file][file - 1]
+                                                 [east_empty];
 
                 first_file = -1;
 
@@ -661,12 +670,14 @@ inline T Evaluator<T>::pawn_island_files_score() const
 
     if constexpr (std::is_same_v<T, Matrex_FP_Int>)
     {
-        return m_pawn_island_files_nlr_tables[phase].lookup(placements);
+        return m_pawn_island_files_nlr_tables[phase][moving_side].lookup(
+            placements);
     }
     else
     {
         return Non_Linear_Response<T>(
-                   m_weights[phase].pawn_island_files_NLR_parameters)
+                   m_weights[phase]
+                       .pawn_island_files_NLR_parameters[moving_side])
             .value(placements);
     }
 }

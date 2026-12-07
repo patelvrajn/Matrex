@@ -79,14 +79,22 @@ Game_Phased_Eval_Weights<double> Tuner::init_weights()
         {
             parameters = random_nlr(0.50L);
         }
-        phase_weights.pawn_island_files_NLR_parameters = random_nlr(0.50L);
-        for (auto& west : phase_weights.pawn_island_files_table)
+        for (uint8_t side = PIECE_COLOR::WHITE; side <= PIECE_COLOR::BLACK;
+             ++side)
         {
-            for (auto& first : west)
+            phase_weights.pawn_island_files_NLR_parameters[side] =
+                random_nlr(0.50L);
+            for (auto& west : phase_weights.pawn_island_files_tables[side])
             {
-                for (auto& last : first)
+                for (auto& first : west)
                 {
-                    for (auto& weight : last) { weight = distribution(rng); }
+                    for (auto& last : first)
+                    {
+                        for (auto& weight : last)
+                        {
+                            weight = distribution(rng);
+                        }
+                    }
                 }
             }
         }
@@ -833,13 +841,15 @@ void Tuner::print_phase_header(const Evaluation_Weights<double>& weights,
     print_multi_array_as_cpp(m_output, weights.pawn_dominance_NLR_parameters);
     m_output << ";" << std::endl;
 
-    m_output << "constexpr NLR_Parameters<Matrex_FP_Int> " << prefix
-             << "PAWN_ISLAND_FILES_NLR_WEIGHTS = ";
-    print_element_as_cpp(m_output, weights.pawn_island_files_NLR_parameters);
+    m_output << "constexpr Multi_Array<NLR_Parameters<Matrex_FP_Int>, "
+                "NUM_OF_PLAYERS> "
+             << prefix << "PAWN_ISLAND_FILES_NLR_WEIGHTS = ";
+    print_multi_array_as_cpp(m_output,
+                             weights.pawn_island_files_NLR_parameters);
     m_output << ";" << std::endl;
-    m_output << "constexpr Pawn_Island_Files_Table<Matrex_FP_Int> " << prefix
-             << "PAWN_ISLAND_FILES_TABLE = ";
-    print_multi_array_as_cpp(m_output, weights.pawn_island_files_table);
+    m_output << "constexpr Pawn_Island_Files_Tables<Matrex_FP_Int> " << prefix
+             << "PAWN_ISLAND_FILES_TABLES = ";
+    print_multi_array_as_cpp(m_output, weights.pawn_island_files_tables);
     m_output << ";" << std::endl;
 
     // Weights
@@ -856,7 +866,7 @@ void Tuner::print_phase_header(const Evaluation_Weights<double>& weights,
              << prefix << "INTERACTIVE_PIECE_SQUARE_NLR_WEIGHTS," << prefix
              << "PAWN_DOMINANCE_NLR_WEIGHTS," << prefix
              << "PAWN_ISLAND_FILES_NLR_WEIGHTS," << prefix
-             << "PAWN_ISLAND_FILES_TABLE);" << std::endl;
+             << "PAWN_ISLAND_FILES_TABLES);" << std::endl;
 }
 
 void Tuner::print_header_file(const Game_Phased_Eval_Weights<double>& weights)
