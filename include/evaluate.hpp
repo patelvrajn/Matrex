@@ -40,6 +40,9 @@ class Evaluator
     template <PIECE_COLOR moving_side, EGAME_PHASE phase>
     inline T pawn_dominance_score() const;
 
+    template <PIECE_COLOR moving_side, EGAME_PHASE phase>
+    inline T pawn_island_files_score() const;
+
   private:
 
     const Game_Phased_Eval_Weights<T>& m_weights;
@@ -160,6 +163,22 @@ class Evaluator
         return tables;
     }();
 
+    inline static const Multi_Array<Non_Linear_Response_Table,
+                                    NUM_OF_GAME_PHASES>
+        m_pawn_island_files_nlr_tables = []
+    {
+        Multi_Array<Non_Linear_Response_Table, NUM_OF_GAME_PHASES> tables;
+        for (std::size_t phase = 0; phase < NUM_OF_GAME_PHASES; ++phase)
+        {
+            const auto& parameters =
+                (phase == MIDDLE_GAME)
+                    ? TUNED_MIDDLE_GAME_PAWN_ISLAND_FILES_NLR_WEIGHTS
+                    : TUNED_END_GAME_PAWN_ISLAND_FILES_NLR_WEIGHTS;
+            tables[phase] = Non_Linear_Response_Table(parameters);
+        }
+        return tables;
+    }();
+
     // The 2 is the number of maximum attacks per pawn.
     static constexpr std::size_t MAX_PAWN_DOMINANCE =
         NUM_OF_PIECES_PER_PLAYER * NUM_OF_PAWNS_PER_PLAYER * 2;
@@ -241,6 +260,7 @@ T Evaluator<T>::phased_evaluate_template_typed() const
     T mobility;
     T piece_square;
     T pawn_dominance;
+    T pawn_island_files;
 
     if (moving_side == PIECE_COLOR::WHITE)
     {
@@ -253,6 +273,9 @@ T Evaluator<T>::phased_evaluate_template_typed() const
                      - piece_square_score<PIECE_COLOR::BLACK, phase>();
         pawn_dominance = pawn_dominance_score<PIECE_COLOR::WHITE, phase>()
                        - pawn_dominance_score<PIECE_COLOR::BLACK, phase>();
+        pawn_island_files =
+            pawn_island_files_score<PIECE_COLOR::WHITE, phase>()
+            - pawn_island_files_score<PIECE_COLOR::BLACK, phase>();
     }
     else
     {
@@ -265,9 +288,13 @@ T Evaluator<T>::phased_evaluate_template_typed() const
                      - piece_square_score<PIECE_COLOR::WHITE, phase>();
         pawn_dominance = pawn_dominance_score<PIECE_COLOR::BLACK, phase>()
                        - pawn_dominance_score<PIECE_COLOR::WHITE, phase>();
+        pawn_island_files =
+            pawn_island_files_score<PIECE_COLOR::BLACK, phase>()
+            - pawn_island_files_score<PIECE_COLOR::WHITE, phase>();
     }
 
-    const T evaluation = material + mobility + piece_square + pawn_dominance;
+    const T evaluation =
+        material + mobility + piece_square + pawn_dominance + pawn_island_files;
 
     return evaluation;
 }
@@ -553,6 +580,95 @@ inline T Evaluator<T>::pawn_dominance_score() const
         }
     }
     return dominance;
+}
+
+template <typename T>
+template <PIECE_COLOR moving_side, EGAME_PHASE phase>
+inline T Evaluator<T>::pawn_island_files_score() const
+{
+    const Bitboard pawn_occupancy =
+        m_chess_board.get_piece_occupancies(moving_side, PIECES::PAWN);
+
+    const auto has_pawn_on_file = [pawn_occupancy](const uint8_t file) -> bool
+    {
+        return (Bitboard::get_file_mask(Square(0, file)) & pawn_occupancy)
+            .get_board();
+    };
+
+    T placements = constant_conversion<phase>(0.0);
+
+    int8_t first_file  = -1;
+    int8_t empty_files = 0;
+    int8_t west_empty  = 0;
+
+    // The extra iteration closes an island that ends on the H-file.
+    for (uint8_t file = 0; file <= NUM_OF_FILES_ON_CHESS_BOARD; ++file)
+    {
+        const bool is_occupied =
+            (file < NUM_OF_FILES_ON_CHESS_BOARD) && has_pawn_on_file(file);
+
+        if (is_occupied)
+        {
+            if (first_file == -1)
+            {
+                first_file = file;
+
+                // Save the preceding gap before resetting it for this island.
+                west_empty = empty_files;
+            }
+
+            empty_files = 0;
+        }
+        else
+        {
+            if (first_file != -1)
+            {
+                // Count the number of empty files to the east of this island.
+                int8_t east_empty = 0;
+                for (uint8_t east_file = file;
+                     east_file < NUM_OF_FILES_ON_CHESS_BOARD;
+                     ++east_file)
+                {
+                    if (has_pawn_on_file(east_file)) { break; }
+                    ++east_empty;
+                }
+
+                placements +=
+                    m_weights[phase]
+                        .pawn_island_files_table[west_empty][first_file]
+                                                [file - 1][east_empty];
+
+                first_file = -1;
+
+                // This island's east gap is the next island's west gap.
+                empty_files = east_empty;
+
+                // No more pawn islands are found.
+                if ((file + east_empty) == NUM_OF_FILES_ON_CHESS_BOARD)
+                {
+                    break;
+                }
+
+                // The loop increment advances to the next occupied file.
+                file += east_empty - 1;
+            }
+            else
+            {
+                ++empty_files;
+            }
+        }
+    }
+
+    if constexpr (std::is_same_v<T, Matrex_FP_Int>)
+    {
+        return m_pawn_island_files_nlr_tables[phase].lookup(placements);
+    }
+    else
+    {
+        return Non_Linear_Response<T>(
+                   m_weights[phase].pawn_island_files_NLR_parameters)
+            .value(placements);
+    }
 }
 
 /*******************************************************************************

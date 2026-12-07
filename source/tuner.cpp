@@ -79,6 +79,17 @@ Game_Phased_Eval_Weights<double> Tuner::init_weights()
         {
             parameters = random_nlr(0.50L);
         }
+        phase_weights.pawn_island_files_NLR_parameters = random_nlr(0.50L);
+        for (auto& west : phase_weights.pawn_island_files_table)
+        {
+            for (auto& first : west)
+            {
+                for (auto& last : first)
+                {
+                    for (auto& weight : last) { weight = distribution(rng); }
+                }
+            }
+        }
         phase_weights.diagonal_mobility           = perturb(0.43L);
         phase_weights.orthogonal_mobility         = perturb(0.34L);
         phase_weights.knight_movement_mobility    = perturb(0.57L);
@@ -822,6 +833,15 @@ void Tuner::print_phase_header(const Evaluation_Weights<double>& weights,
     print_multi_array_as_cpp(m_output, weights.pawn_dominance_NLR_parameters);
     m_output << ";" << std::endl;
 
+    m_output << "constexpr NLR_Parameters<Matrex_FP_Int> " << prefix
+             << "PAWN_ISLAND_FILES_NLR_WEIGHTS = ";
+    print_element_as_cpp(m_output, weights.pawn_island_files_NLR_parameters);
+    m_output << ";" << std::endl;
+    m_output << "constexpr Pawn_Island_Files_Table<Matrex_FP_Int> " << prefix
+             << "PAWN_ISLAND_FILES_TABLE = ";
+    print_multi_array_as_cpp(m_output, weights.pawn_island_files_table);
+    m_output << ";" << std::endl;
+
     // Weights
     m_output << "const Evaluation_Weights<Matrex_FP_Int> " << prefix
              << "EVALUATION_WEIGHTS(" << prefix << "MATERIAL_NLR_WEIGHTS,"
@@ -834,7 +854,9 @@ void Tuner::print_phase_header(const Evaluation_Weights<double>& weights,
              << "BACKWARDS_MOVEMENT_MOBILITY_WEIGHT," << prefix
              << "PIECE_SQUARE_NLR_WEIGHTS," << prefix << "PIECE_SQUARE_TABLE,"
              << prefix << "INTERACTIVE_PIECE_SQUARE_NLR_WEIGHTS," << prefix
-             << "PAWN_DOMINANCE_NLR_WEIGHTS);" << std::endl;
+             << "PAWN_DOMINANCE_NLR_WEIGHTS," << prefix
+             << "PAWN_ISLAND_FILES_NLR_WEIGHTS," << prefix
+             << "PAWN_ISLAND_FILES_TABLE);" << std::endl;
 }
 
 void Tuner::print_header_file(const Game_Phased_Eval_Weights<double>& weights)

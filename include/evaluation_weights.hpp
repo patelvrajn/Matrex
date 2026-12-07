@@ -3,6 +3,14 @@
 #include "globals.hpp"
 #include "non_linear_response.hpp"
 
+// Indexed by [west empty files][first file][last file][east empty files].
+template <typename T>
+using Pawn_Island_Files_Table = Multi_Array<T,
+                                            NUM_OF_FILES_ON_CHESS_BOARD,
+                                            NUM_OF_FILES_ON_CHESS_BOARD,
+                                            NUM_OF_FILES_ON_CHESS_BOARD,
+                                            NUM_OF_FILES_ON_CHESS_BOARD>;
+
 template <typename T>
 class Evaluation_Weights
 {
@@ -27,7 +35,8 @@ class Evaluation_Weights
       T, T, T, T, T, Piece_Square_Table_Type, T, T, T, T, T, T, T, T, T, T, T, 
       T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, 
       T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T,
-      T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T>;
+      T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T,
+      T, T, T, T, T, T, T, T, T, T, Pawn_Island_Files_Table<T>>;
     // clang-format on
 
   public:
@@ -45,6 +54,8 @@ class Evaluation_Weights
         piece_square_tables {},
         interactive_piece_square_NLR_parameters {},
         pawn_dominance_NLR_parameters {},
+        pawn_island_files_NLR_parameters {},
+        pawn_island_files_table {},
         m_weight_ref_array(
             NLR_ARRAY_FIELDS(material_NLR_parameters, PIECES::PAWN),
             NLR_ARRAY_FIELDS(material_NLR_parameters, PIECES::KNIGHT),
@@ -109,7 +120,9 @@ class Evaluation_Weights
             NLR_ARRAY_FIELDS(pawn_dominance_NLR_parameters, PIECES::BISHOP),
             NLR_ARRAY_FIELDS(pawn_dominance_NLR_parameters, PIECES::ROOK),
             NLR_ARRAY_FIELDS(pawn_dominance_NLR_parameters, PIECES::QUEEN),
-            NLR_ARRAY_FIELDS(pawn_dominance_NLR_parameters, PIECES::KING))
+            NLR_ARRAY_FIELDS(pawn_dominance_NLR_parameters, PIECES::KING),
+            NLR_FIELDS(pawn_island_files_NLR_parameters),
+            pawn_island_files_table)
     {
     }
 
@@ -134,7 +147,9 @@ class Evaluation_Weights
         const Multi_Array<NLR_Parameters<T>, NUM_OF_PLAYERS>
             interactive_piece_square_NLR_weights,
         const Multi_Array<NLR_Parameters<T>, NUM_OF_UNIQUE_PIECES_PER_PLAYER>
-            pawn_dominance_NLR_weights) :
+                                          pawn_dominance_NLR_weights,
+        const NLR_Parameters<T>           pawn_island_files_NLR_weights,
+        const Pawn_Island_Files_Table<T>& pawn_island_files_weights) :
         material_NLR_parameters(material_NLR_weights),
         material(material_weights),
         piece_mobility_NLR_parameters(piece_mobility_NLR_weights),
@@ -148,6 +163,8 @@ class Evaluation_Weights
         interactive_piece_square_NLR_parameters(
             interactive_piece_square_NLR_weights),
         pawn_dominance_NLR_parameters(pawn_dominance_NLR_weights),
+        pawn_island_files_NLR_parameters(pawn_island_files_NLR_weights),
+        pawn_island_files_table(pawn_island_files_weights),
         m_weight_ref_array(
             NLR_ARRAY_FIELDS(material_NLR_parameters, PIECES::PAWN),
             NLR_ARRAY_FIELDS(material_NLR_parameters, PIECES::KNIGHT),
@@ -212,7 +229,9 @@ class Evaluation_Weights
             NLR_ARRAY_FIELDS(pawn_dominance_NLR_parameters, PIECES::BISHOP),
             NLR_ARRAY_FIELDS(pawn_dominance_NLR_parameters, PIECES::ROOK),
             NLR_ARRAY_FIELDS(pawn_dominance_NLR_parameters, PIECES::QUEEN),
-            NLR_ARRAY_FIELDS(pawn_dominance_NLR_parameters, PIECES::KING))
+            NLR_ARRAY_FIELDS(pawn_dominance_NLR_parameters, PIECES::KING),
+            NLR_FIELDS(pawn_island_files_NLR_parameters),
+            pawn_island_files_table)
     {
     }
 
@@ -247,6 +266,9 @@ class Evaluation_Weights
     // Pawn dominance.
     Multi_Array<NLR_Parameters<T>, NUM_OF_UNIQUE_PIECES_PER_PLAYER>
         pawn_dominance_NLR_parameters;
+
+    NLR_Parameters<T>          pawn_island_files_NLR_parameters;
+    Pawn_Island_Files_Table<T> pawn_island_files_table;
 
     T&       operator[](std::size_t index);
     const T& operator[](std::size_t index) const;
