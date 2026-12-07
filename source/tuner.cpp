@@ -1,6 +1,7 @@
 #include "tuner.hpp"
 
 #include <iomanip>
+#include <memory>
 #include <numbers>
 #include <random>
 #include <ranges>
@@ -203,8 +204,11 @@ Game_Phased_Eval_Weights<double> Tuner::tune()
             // Create a split of the mini batch for every worker thread.
             Worker_Batches worker_data = create_worker_batches(mini_batch);
 
-            // Create an array for each thread to store it's state.
-            Tuner_Step_States_Array thread_states;
+            // Thread states are big enough to cause a stack overflow so we 
+            // allocate them on the heap.
+            auto thread_states_storage =
+                std::make_unique<Tuner_Step_States_Array>();
+            auto& thread_states = *thread_states_storage;
 
             // Create the shared data object for the threads.
             Threads_Shared_Data shared_data(learning_rate,

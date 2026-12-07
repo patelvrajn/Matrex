@@ -198,7 +198,7 @@ class Tuner_Step : public Thread_Job
         // Grab necessary shared data.
         const auto global_learning_rate =
             read_shared_data<double>(m_index_to_global_learning_rate).get();
-        const auto global_state =
+        const auto& global_state =
             read_shared_data<Tuner_Step_State>(m_index_to_global_state).get();
         const auto global_timestep =
             read_shared_data<uint64_t>(m_index_to_timestep).get();
