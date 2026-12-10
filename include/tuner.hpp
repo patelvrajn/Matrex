@@ -113,21 +113,30 @@ class Tuner
     Tuner_Eval_Params compute_eval_params(const Mini_Batch& mini_batch) const;
 
     auto
-    create_ad_weights(AD_Tape&                                tape,
+    create_ad_weights(AD_Tape&                                weight_tape,
+                      AD_Tape&                                evaluation_tape,
                       const Game_Phased_Eval_Weights<double>& weights) const
     {
         Game_Phased_Eval_Weights<AD_Value> output;
 
         for (std::size_t i = 0; i < weights.get_size(); ++i)
         {
-            output[i] = AD_Value::variable(tape, weights[i], i);
+            // Create a leaf node inside weight tape for each weight.
+            output[i] = AD_Value::variable(weight_tape, weights[i], i);
+
+            // Record future operations involving this weight in the evaluation
+            // tape.
+            output[i].tape = evaluation_tape;
         }
 
         return output;
     }
 
-    Game_Phased_Eval_Weights<double> ad_backward_pass(AD_Tape& tape,
-                                                      AD_Value output) const;
+    void ad_backward_pass(AD_Tape&                          tape,
+                          AD_Tape&                          weight_tape,
+                          AD_Value                          output,
+                          double                            gradient_scale,
+                          Game_Phased_Eval_Weights<double>& gradient) const;
 
     double compute_loss(const Dataset&                          d,
                         const Game_Phased_Eval_Weights<double>& weights);
@@ -198,7 +207,7 @@ class Tuner_Step : public Thread_Job
         // Grab necessary shared data.
         const auto global_learning_rate =
             read_shared_data<double>(m_index_to_global_learning_rate).get();
-        const auto global_state =
+        const auto& global_state =
             read_shared_data<Tuner_Step_State>(m_index_to_global_state).get();
         const auto global_timestep =
             read_shared_data<uint64_t>(m_index_to_timestep).get();
