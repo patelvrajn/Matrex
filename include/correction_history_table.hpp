@@ -138,9 +138,8 @@ void Correction_History_Tables<size>::update(const Chess_Board& position,
     // gravitized correction.
     const auto update_entry = [&](Score& entry)
     {
-        entry = Score(entry.to_fixed_point() + correction
-                      - ((entry.to_fixed_point() / CORR_HIST_LIMIT)
-                         * Matrex_FP_Int::abs(correction)));
+        entry = entry + correction
+              - ((entry / CORR_HIST_LIMIT) * Matrex_FP_Int::abs(correction));
     };
 
     // Update correction history entries.
@@ -162,22 +161,16 @@ Score Correction_History_Tables<size>::get_correction(
 
     // Grab the correction history entries for this position which are the
     // "substantially important" piece placement features of the position.
-    const auto pawns_entry = m_tables[side_to_move]
-                                 .pawns_table[indices.pawns_index]
-                                 .to_fixed_point();
-    const auto diagonals_entry = m_tables[side_to_move]
-                                     .diagonals_table[indices.diagonals_index]
-                                     .to_fixed_point();
-    const auto orthogonals_entry =
-        m_tables[side_to_move]
-            .orthogonals_table[indices.orthogonals_index]
-            .to_fixed_point();
-    const auto knights_entry = m_tables[side_to_move]
-                                   .knights_table[indices.knights_index]
-                                   .to_fixed_point();
-    const auto material_entry = m_tables[side_to_move]
-                                    .material_table[indices.material_index]
-                                    .to_fixed_point();
+    const Score pawns_entry =
+        m_tables[side_to_move].pawns_table[indices.pawns_index];
+    const Score diagonals_entry =
+        m_tables[side_to_move].diagonals_table[indices.diagonals_index];
+    const Score orthogonals_entry =
+        m_tables[side_to_move].orthogonals_table[indices.orthogonals_index];
+    const Score knights_entry =
+        m_tables[side_to_move].knights_table[indices.knights_index];
+    const Score material_entry =
+        m_tables[side_to_move].material_table[indices.material_index];
 
     const auto correction = (pawns_entry * CORR_HIST_PAWNS_WEIGHT)
                           + (diagonals_entry * CORR_HIST_DIAGONALS_WEIGHT)
@@ -187,7 +180,7 @@ Score Correction_History_Tables<size>::get_correction(
 
     // Note, that this division is different from just dividing the correction
     // limit because changing the maximum correction would affect gravity.
-    return Score(correction * CORR_HIST_CORRECTION_DIVISOR);
+    return correction * CORR_HIST_CORRECTION_DIVISOR;
 }
 
 template <std::size_t size>

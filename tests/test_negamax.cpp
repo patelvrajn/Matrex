@@ -34,15 +34,15 @@ TEST(negamax, DISABLED_mating)
             search_engine.search(cb, constraints);
         if (fen_idx == 0)
         { // Side to move is in checkmate.
-            EXPECT_EQ(search_result.second.to_int(), FP_LOSING_MATE_MIN);
+            EXPECT_EQ(search_result.second.to_fixed_point(),
+                      FP_LOSING_MATE_MIN);
             continue;
         }
-        EXPECT_EQ(search_result.second.to_int(),
+        EXPECT_EQ(search_result.second.to_fixed_point(),
                   (FP_WINNING_MATE_MAX
                    - Matrex_FP_Int::from_integer(
-                         static_cast<Fixed_Point_Int_Storage_Type>(
-                             distance_to_mate - 1))
-                         .get_value()));
+                       static_cast<Fixed_Point_Int_Storage_Type>(
+                           distance_to_mate - 1))));
         EXPECT_TRUE(search_result.second.is_mating_score());
         EXPECT_EQ(search_result.second.mate_in(), (distance_to_mate - 1));
     }
