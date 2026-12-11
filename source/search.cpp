@@ -189,8 +189,7 @@ Search_Work::negamax(Chess_Board&                    position,
     // exact score and is not the best move then we redo the search with a full
     // window looking for the PV node. If the first move is the PV node then we
     // only expect a NULL_WINDOW_SIZE alpha-beta window for all other moves.
-    const bool is_pv_node =
-        ((beta - alpha).to_int() > NULL_WINDOW_SIZE.get_value());
+    const bool is_pv_node = ((beta - alpha) > NULL_WINDOW_SIZE);
 
     // Transposition table cutoff - use the stored best move and score if it
     // satisfies the conditions.
@@ -206,10 +205,7 @@ Search_Work::negamax(Chess_Board&                    position,
     }
 
     // Internal Iterative Reductions
-    if (!did_transposition_table_hit)
-    {
-        --depth;
-    }
+    if (!did_transposition_table_hit) { --depth; }
 
     // Base case: if depth is 0, perform quiescence search.
     if (depth <= QUIESCENCE_SEARCH_DEPTH)
@@ -328,7 +324,7 @@ Search_Work::negamax(Chess_Board&                    position,
                     timer_expired_during_search,
                     (ply + 1),
                     -beta,
-                    -(beta - Score(NULL_WINDOW_SIZE)));
+                    -(beta - NULL_WINDOW_SIZE));
 
         position.undo_move(undo_null_move);
 
@@ -382,10 +378,8 @@ Search_Work::negamax(Chess_Board&                    position,
         // evaluating this branch is futile. The margin is determined by depth
         // and a fixed scaler because the more moves you have from the leaf the
         // larger the deficit we can overcome.
-        const Matrex_FP_Int fp_quiet_futility_pruning_margin =
-            Matrex_FP_Int::from_integer((depth_squared * 32) + 256);
-        const Score quiet_futility_pruning_margin =
-            Score(fp_quiet_futility_pruning_margin);
+        const Fixed_Point_Int_Storage_Type quiet_futility_pruning_margin =
+            (depth_squared * 32) + 256;
         const Score quiet_futility_threshold =
             static_evaluation + quiet_futility_pruning_margin;
         if (should_do_quiet_futility_pruning(move,
@@ -472,14 +466,12 @@ Search_Work::negamax(Chess_Board&                    position,
                                        c_cont_hist_stack,
                                        timer_expired_during_search,
                                        (ply + 1),
-                                       (-alpha - Score(NULL_WINDOW_SIZE)),
+                                       (-alpha - NULL_WINDOW_SIZE),
                                        -alpha);
             }
             else
             {
-                child_result = {
-                    best_move,
-                    -(alpha + Score(Matrex_FP_Int::from_integer(1)))};
+                child_result = {best_move, -(alpha + 1)};
             }
 
             if ((-child_result.second) > alpha)
@@ -493,7 +485,7 @@ Search_Work::negamax(Chess_Board&                    position,
                                        c_cont_hist_stack,
                                        timer_expired_during_search,
                                        (ply + 1),
-                                       (-alpha - Score(NULL_WINDOW_SIZE)),
+                                       (-alpha - NULL_WINDOW_SIZE),
                                        -alpha);
 
                 const Score child_score = -child_result.second;
@@ -1044,17 +1036,8 @@ bool Search_Engine::aspiration_windows(Aspiration_Window& window)
 
             // The result was inside the window, create a window of finite width
             // around the updated score using the delta calculated.
-            const Matrex_FP_Int fp_alpha = Matrex_FP_Int::adjustable_clamp(
-                (current_window.search_result.second.to_fixed_point() - delta),
-                Matrex_FP_Int::from_integer(ESCORE::NEGATIVE_INFINITY),
-                Matrex_FP_Int::from_integer(ESCORE::POSITIVE_INFINITY));
-            const Matrex_FP_Int fp_beta = Matrex_FP_Int::adjustable_clamp(
-                (current_window.search_result.second.to_fixed_point() + delta),
-                Matrex_FP_Int::from_integer(ESCORE::NEGATIVE_INFINITY),
-                Matrex_FP_Int::from_integer(ESCORE::POSITIVE_INFINITY));
-
-            current_window.alpha = Score(fp_alpha);
-            current_window.beta  = Score(fp_beta);
+            current_window.alpha = current_window.search_result.second - delta;
+            current_window.beta  = current_window.search_result.second + delta;
 
             // The result was inside the window, update the PV and break out of
             // the loop.
@@ -1066,21 +1049,13 @@ bool Search_Engine::aspiration_windows(Aspiration_Window& window)
             // window.
             if (current_window.is_fail_low())
             {
-                const Matrex_FP_Int fp_alpha = Matrex_FP_Int::adjustable_clamp(
-                    (current_window.search_result.second.to_fixed_point()
-                     - retry_delta),
-                    Matrex_FP_Int::from_integer(ESCORE::NEGATIVE_INFINITY),
-                    Matrex_FP_Int::from_integer(ESCORE::POSITIVE_INFINITY));
-                current_window.alpha = Score(fp_alpha);
+                current_window.alpha =
+                    current_window.search_result.second - retry_delta;
             }
             else if (current_window.is_fail_high())
             {
-                const Matrex_FP_Int fp_beta = Matrex_FP_Int::adjustable_clamp(
-                    (current_window.search_result.second.to_fixed_point()
-                     + retry_delta),
-                    Matrex_FP_Int::from_integer(ESCORE::NEGATIVE_INFINITY),
-                    Matrex_FP_Int::from_integer(ESCORE::POSITIVE_INFINITY));
-                current_window.beta = Score(fp_beta);
+                current_window.beta =
+                    current_window.search_result.second + retry_delta;
             }
         }
     }

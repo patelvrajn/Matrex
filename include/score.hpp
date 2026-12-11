@@ -29,25 +29,25 @@ enum ESCORE : Fixed_Point_Int_Storage_Type
     EVALUATION_MAX    = WINNING_MATE_MIN - 1, // Non-mating maximum evaluation
 };
 
-constexpr Fixed_Point_Int_Storage_Type FP_NEGATIVE_INFINITY =
-    Matrex_FP_Int::from_integer(ESCORE::NEGATIVE_INFINITY).get_value();
-constexpr Fixed_Point_Int_Storage_Type FP_POSITIVE_INFINITY =
-    Matrex_FP_Int::from_integer(ESCORE::POSITIVE_INFINITY).get_value();
+constexpr Matrex_FP_Int FP_NEGATIVE_INFINITY =
+    Matrex_FP_Int::from_integer(ESCORE::NEGATIVE_INFINITY);
+constexpr Matrex_FP_Int FP_POSITIVE_INFINITY =
+    Matrex_FP_Int::from_integer(ESCORE::POSITIVE_INFINITY);
 
-constexpr Fixed_Point_Int_Storage_Type FP_EVALUATION_MIN =
-    Matrex_FP_Int::from_integer(ESCORE::EVALUATION_MIN).get_value();
-constexpr Fixed_Point_Int_Storage_Type FP_EVALUATION_MAX =
-    Matrex_FP_Int::from_integer(ESCORE::EVALUATION_MAX).get_value();
+constexpr Matrex_FP_Int FP_EVALUATION_MIN =
+    Matrex_FP_Int::from_integer(ESCORE::EVALUATION_MIN);
+constexpr Matrex_FP_Int FP_EVALUATION_MAX =
+    Matrex_FP_Int::from_integer(ESCORE::EVALUATION_MAX);
 
-constexpr Fixed_Point_Int_Storage_Type FP_WINNING_MATE_MAX =
-    Matrex_FP_Int::from_integer(ESCORE::WINNING_MATE_MAX).get_value();
-constexpr Fixed_Point_Int_Storage_Type FP_WINNING_MATE_MIN =
-    Matrex_FP_Int::from_integer(ESCORE::WINNING_MATE_MIN).get_value();
+constexpr Matrex_FP_Int FP_WINNING_MATE_MAX =
+    Matrex_FP_Int::from_integer(ESCORE::WINNING_MATE_MAX);
+constexpr Matrex_FP_Int FP_WINNING_MATE_MIN =
+    Matrex_FP_Int::from_integer(ESCORE::WINNING_MATE_MIN);
 
-constexpr Fixed_Point_Int_Storage_Type FP_LOSING_MATE_MAX =
-    Matrex_FP_Int::from_integer(ESCORE::LOSING_MATE_MAX).get_value();
-constexpr Fixed_Point_Int_Storage_Type FP_LOSING_MATE_MIN =
-    Matrex_FP_Int::from_integer(ESCORE::LOSING_MATE_MIN).get_value();
+constexpr Matrex_FP_Int FP_LOSING_MATE_MAX =
+    Matrex_FP_Int::from_integer(ESCORE::LOSING_MATE_MAX);
+constexpr Matrex_FP_Int FP_LOSING_MATE_MIN =
+    Matrex_FP_Int::from_integer(ESCORE::LOSING_MATE_MIN);
 
 struct Score_Fields
 {
@@ -82,14 +82,56 @@ class Score
 
     bool is_draw() const;
 
+    inline bool operator==(const Score& other) const;
+    inline bool operator==(const Matrex_FP_Int other) const;
+    inline bool operator==(const Fixed_Point_Int_Storage_Type other) const;
+    inline bool operator==(const double other) const;
+
     inline auto operator<=>(const Score& other) const;
+    inline auto operator<=>(const Matrex_FP_Int other) const;
+    inline auto operator<=>(const Fixed_Point_Int_Storage_Type other) const;
+    inline auto operator<=>(const double other) const;
 
     Score operator+(const Score& other) const;
     Score operator-(const Score& other) const;
+    Score operator/(const Score& other) const;
+    Score operator*(const Score& other) const;
     Score operator-() const;
 
     Score& operator+=(const Score& other);
     Score& operator-=(const Score& other);
+    Score& operator/=(const Score& other);
+    Score& operator*=(const Score& other);
+
+    Score operator+(const Matrex_FP_Int other) const;
+    Score operator-(const Matrex_FP_Int other) const;
+    Score operator/(const Matrex_FP_Int other) const;
+    Score operator*(const Matrex_FP_Int other) const;
+
+    Score& operator+=(const Matrex_FP_Int other);
+    Score& operator-=(const Matrex_FP_Int other);
+    Score& operator/=(const Matrex_FP_Int other);
+    Score& operator*=(const Matrex_FP_Int other);
+
+    Score operator+(const Fixed_Point_Int_Storage_Type other) const;
+    Score operator-(const Fixed_Point_Int_Storage_Type other) const;
+    Score operator/(const Fixed_Point_Int_Storage_Type other) const;
+    Score operator*(const Fixed_Point_Int_Storage_Type other) const;
+
+    Score& operator+=(const Fixed_Point_Int_Storage_Type other);
+    Score& operator-=(const Fixed_Point_Int_Storage_Type other);
+    Score& operator/=(const Fixed_Point_Int_Storage_Type other);
+    Score& operator*=(const Fixed_Point_Int_Storage_Type other);
+
+    Score operator+(const double other) const;
+    Score operator-(const double other) const;
+    Score operator/(const double other) const;
+    Score operator*(const double other) const;
+
+    Score& operator+=(const double other);
+    Score& operator-=(const double other);
+    Score& operator/=(const double other);
+    Score& operator*=(const double other);
 
     friend std::ostream& operator<<(std::ostream& os, const Score s);
 
@@ -99,4 +141,39 @@ class Score
 inline auto Score::operator<=>(const Score& other) const
 {
     return (to_int() <=> other.to_int());
+}
+
+inline auto Score::operator<=>(const Matrex_FP_Int other) const
+{
+    return (to_fixed_point() <=> other);
+}
+
+inline auto Score::operator<=>(const Fixed_Point_Int_Storage_Type other) const
+{
+    return (to_fixed_point() <=> Matrex_FP_Int::from_integer(other));
+}
+
+inline auto Score::operator<=>(const double other) const
+{
+    return (to_fixed_point() <=> Matrex_FP_Int::from_double(other));
+}
+
+inline bool Score::operator==(const Score& other) const
+{
+    return (to_int() == other.to_int());
+}
+
+inline bool Score::operator==(const Matrex_FP_Int other) const
+{
+    return (to_fixed_point() == other);
+}
+
+inline bool Score::operator==(const Fixed_Point_Int_Storage_Type other) const
+{
+    return (to_fixed_point() == Matrex_FP_Int::from_integer(other));
+}
+
+inline bool Score::operator==(const double other) const
+{
+    return (to_fixed_point() == Matrex_FP_Int::from_double(other));
 }

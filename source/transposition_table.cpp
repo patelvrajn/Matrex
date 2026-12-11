@@ -92,29 +92,12 @@ void Transposition_Table::make_mate_score_relative_to_node(
     if (!entry.score.is_mating_score()) { return; }
 
     constexpr bool is_write = !is_read;
+    const auto     ply = static_cast<Fixed_Point_Int_Storage_Type>(node_ply);
 
-    const auto numerical_score = entry.score.to_fixed_point();
-
-    const auto ply = static_cast<Fixed_Point_Int_Storage_Type>(node_ply);
-
-    if (entry.score.is_friendly_mate() && is_write)
+    if (entry.score.is_friendly_mate() == is_write) { entry.score += ply; }
+    else
     {
-        entry.score = Score(numerical_score + ply);
-    }
-
-    if (entry.score.is_enemy_mate() && is_write)
-    {
-        entry.score = Score(numerical_score - ply);
-    }
-
-    if (entry.score.is_friendly_mate() && is_read)
-    {
-        entry.score = Score(numerical_score - ply);
-    }
-
-    if (entry.score.is_enemy_mate() && is_read)
-    {
-        entry.score = Score(numerical_score + ply);
+        entry.score -= ply;
     }
 }
 

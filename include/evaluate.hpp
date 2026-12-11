@@ -317,12 +317,9 @@ Score Evaluator<T>::evaluate(Score correction) const
 {
     const Score corrected_evaluation =
         Score(evaluate_template_typed()) + correction;
-    T clamped_evaluation =
-        Matrex_FP_Int(std::clamp(corrected_evaluation.to_int(),
-                                 FP_EVALUATION_MIN,
-                                 FP_EVALUATION_MAX));
-    const Score return_value = Score(clamped_evaluation);
-    return return_value;
+    return std::clamp(corrected_evaluation,
+                      Score(FP_EVALUATION_MIN),
+                      Score(FP_EVALUATION_MAX));
 }
 
 template <typename T>

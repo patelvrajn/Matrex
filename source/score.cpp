@@ -25,11 +25,11 @@ Fixed_Point_Int_Storage_Type Score::to_int() const
 
         if (m_fields.sign) // Negative
         {
-            return FP_LOSING_MATE_MIN + fixed_point_mate;
+            return FP_LOSING_MATE_MIN.get_value() + fixed_point_mate;
         }
         else // Positive
         {
-            return FP_WINNING_MATE_MAX - fixed_point_mate;
+            return FP_WINNING_MATE_MAX.get_value() - fixed_point_mate;
         }
     }
     else // Normal evaluation.
@@ -57,21 +57,21 @@ Score Score::from_int(Fixed_Point_Int_Storage_Type i)
 
     const uint32_t abs_i = std::abs(i);
 
-    if (i == FP_NEGATIVE_INFINITY)
+    if (i == FP_NEGATIVE_INFINITY.get_value())
     {
         return_score.m_fields.value = abs_i;
         return_score.m_fields.mate  = 0;
         return return_score;
     }
 
-    if (i == FP_POSITIVE_INFINITY)
+    if (i == FP_POSITIVE_INFINITY.get_value())
     {
         return_score.m_fields.value = abs_i;
         return_score.m_fields.mate  = 0;
         return return_score;
     }
 
-    if (abs_i >= FP_WINNING_MATE_MIN)
+    if (abs_i >= FP_WINNING_MATE_MIN.get_value())
     { // Mating evaluation.
 
         return_score.m_fields.mate = 1;
@@ -82,14 +82,14 @@ Score Score::from_int(Fixed_Point_Int_Storage_Type i)
             //    i - FP_LOSING_MATE_MIN
             //    = (FP_LOSING_MATE_MIN + N) - FP_LOSING_MATE_MIN
             //    = N
-            const uint32_t plys_to_mate = i - FP_LOSING_MATE_MIN;
+            const uint32_t plys_to_mate = i - FP_LOSING_MATE_MIN.get_value();
             return_score.m_fields.value =
                 plys_to_mate >> MATREX_FP_INT_FRACTIONAL_BITS;
         }
         else // i is positive
         {
             const uint32_t plys_to_mate =
-                FP_WINNING_MATE_MAX
+                FP_WINNING_MATE_MAX.get_value()
                 - i; // A higher i means closer to checkmate.
             return_score.m_fields.value =
                 plys_to_mate >> MATREX_FP_INT_FRACTIONAL_BITS;
@@ -133,40 +133,149 @@ bool Score::is_draw() const
 
 Score Score::operator+(const Score& other) const
 {
-    Fixed_Point_Int_Storage_Type this_int  = to_int();
-    Fixed_Point_Int_Storage_Type other_int = other.to_int();
-
-    Fixed_Point_Int_Storage_Type sum = this_int + other_int;
-    return Score(std::clamp(sum, FP_NEGATIVE_INFINITY, FP_POSITIVE_INFINITY));
+    return (*this) + other.to_fixed_point();
 }
 
 Score Score::operator-(const Score& other) const
 {
-    Fixed_Point_Int_Storage_Type this_int  = to_int();
-    Fixed_Point_Int_Storage_Type other_int = other.to_int();
-
-    Fixed_Point_Int_Storage_Type difference = this_int - other_int;
-    return Score(
-        std::clamp(difference, FP_NEGATIVE_INFINITY, FP_POSITIVE_INFINITY));
+    return (*this) - other.to_fixed_point();
 }
 
-Score Score::operator-() const { return Score::from_int(-to_int()); }
-
-Score& Score::operator+=(const Score& other)
+Score Score::operator/(const Score& other) const
 {
-    Score sum = (*this) + other;
-    m_fields  = sum.m_fields;
-
-    return *this;
+    return (*this) / other.to_fixed_point();
 }
 
-Score& Score::operator-=(const Score& other)
+Score Score::operator*(const Score& other) const
 {
-    Score difference = (*this) - other;
-    m_fields         = difference.m_fields;
-
-    return *this;
+    return (*this) * other.to_fixed_point();
 }
+
+Score Score::operator-() const { return Score(-to_fixed_point()); }
+
+Score& Score::operator+=(const Score& other) { return *this = (*this) + other; }
+
+Score& Score::operator-=(const Score& other) { return *this = (*this) - other; }
+
+Score& Score::operator/=(const Score& other) { return *this = (*this) / other; }
+
+Score& Score::operator*=(const Score& other) { return *this = (*this) * other; }
+
+Score Score::operator+(const Matrex_FP_Int other) const
+{
+    return Score(std::clamp(to_fixed_point() + other,
+                            FP_NEGATIVE_INFINITY,
+                            FP_POSITIVE_INFINITY));
+}
+
+Score Score::operator-(const Matrex_FP_Int other) const
+{
+    return Score(std::clamp(to_fixed_point() - other,
+                            FP_NEGATIVE_INFINITY,
+                            FP_POSITIVE_INFINITY));
+}
+
+Score Score::operator/(const Matrex_FP_Int other) const
+{
+    return Score(std::clamp(to_fixed_point() / other,
+                            FP_NEGATIVE_INFINITY,
+                            FP_POSITIVE_INFINITY));
+}
+
+Score Score::operator*(const Matrex_FP_Int other) const
+{
+    return Score(std::clamp(to_fixed_point() * other,
+                            FP_NEGATIVE_INFINITY,
+                            FP_POSITIVE_INFINITY));
+}
+
+Score& Score::operator+=(const Matrex_FP_Int other)
+{
+    return *this = (*this) + other;
+}
+
+Score& Score::operator-=(const Matrex_FP_Int other)
+{
+    return *this = (*this) - other;
+}
+
+Score& Score::operator/=(const Matrex_FP_Int other)
+{
+    return *this = (*this) / other;
+}
+
+Score& Score::operator*=(const Matrex_FP_Int other)
+{
+    return *this = (*this) * other;
+}
+
+Score Score::operator+(const Fixed_Point_Int_Storage_Type other) const
+{
+    return (*this) + Matrex_FP_Int::from_integer(other);
+}
+
+Score Score::operator-(const Fixed_Point_Int_Storage_Type other) const
+{
+    return (*this) - Matrex_FP_Int::from_integer(other);
+}
+
+Score Score::operator/(const Fixed_Point_Int_Storage_Type other) const
+{
+    return (*this) / Matrex_FP_Int::from_integer(other);
+}
+
+Score Score::operator*(const Fixed_Point_Int_Storage_Type other) const
+{
+    return (*this) * Matrex_FP_Int::from_integer(other);
+}
+
+Score& Score::operator+=(const Fixed_Point_Int_Storage_Type other)
+{
+    return *this = (*this) + other;
+}
+
+Score& Score::operator-=(const Fixed_Point_Int_Storage_Type other)
+{
+    return *this = (*this) - other;
+}
+
+Score& Score::operator/=(const Fixed_Point_Int_Storage_Type other)
+{
+    return *this = (*this) / other;
+}
+
+Score& Score::operator*=(const Fixed_Point_Int_Storage_Type other)
+{
+    return *this = (*this) * other;
+}
+
+Score Score::operator+(const double other) const
+{
+    return (*this) + Matrex_FP_Int::from_double(other);
+}
+
+Score Score::operator-(const double other) const
+{
+    return (*this) - Matrex_FP_Int::from_double(other);
+}
+
+Score Score::operator/(const double other) const
+{
+    return (*this) / Matrex_FP_Int::from_double(other);
+}
+
+Score Score::operator*(const double other) const
+{
+    return (*this) * Matrex_FP_Int::from_double(other);
+}
+
+Score& Score::operator+=(const double other) { return *this = (*this) + other; }
+
+Score& Score::operator-=(const double other) { return *this = (*this) - other; }
+
+Score& Score::operator/=(const double other) { return *this = (*this) / other; }
+
+Score& Score::operator*=(const double other) { return *this = (*this) * other; }
 
 std::ostream& operator<<(std::ostream& os, const Score s)
 {

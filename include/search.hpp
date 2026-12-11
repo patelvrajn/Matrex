@@ -447,11 +447,8 @@ inline Score Search_Work::get_mate_score(const bool is_side_to_move_in_check,
     // losing mating net specifically a checkmate at this depth.
     if (is_side_to_move_in_check)
     {
-        mate_score = Score::from_int(
-            FP_LOSING_MATE_MIN
-            + Matrex_FP_Int::from_integer(
-                  static_cast<Fixed_Point_Int_Storage_Type>(ply))
-                  .get_value());
+        mate_score = Score(FP_LOSING_MATE_MIN
+                           + static_cast<Fixed_Point_Int_Storage_Type>(ply));
     }
     else
     {
