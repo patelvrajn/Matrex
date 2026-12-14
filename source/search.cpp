@@ -309,7 +309,10 @@ Search_Work::negamax(Chess_Board&                    position,
     // due to the Null Move Observation (the observation that in non-zugzwang
     // positions, making the best legal move is better than making a null move).
     // Thus, the whole node can be pruned and treated as a beta cutoff.
-    if (should_do_null_move_pruning(is_side_to_move_in_check))
+    if (should_do_null_move_pruning(is_side_to_move_in_check,
+                                    static_evaluation,
+                                    beta,
+                                    depth))
     {
         const Undo_Chess_Move undo_null_move = position.make_null_move();
 
