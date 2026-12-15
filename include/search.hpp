@@ -429,8 +429,13 @@ class Search_Work : public Thread_Job
                                    const Score       best_score,
                                    const bool        is_side_to_move_in_check);
 
+    inline bool should_do_null_move_pruning(const bool is_side_to_move_in_check,
+                                            const Score     static_evaluation,
+                                            const Score     beta,
+                                            const Depth_Int depth);
+
     inline bool
-    should_do_null_move_pruning(const bool is_side_to_move_in_check);
+    should_do_internal_iterative_reductions(bool did_transposition_table_hit);
 };
 
 inline uint64_t Search_Engine::get_node_count()
@@ -642,7 +647,17 @@ Search_Work::should_do_late_move_reductions(const Chess_Move& move,
 }
 
 inline bool
-Search_Work::should_do_null_move_pruning(const bool is_side_to_move_in_check)
+Search_Work::should_do_null_move_pruning(const bool  is_side_to_move_in_check,
+                                         const Score static_evaluation,
+                                         const Score beta,
+                                         const Depth_Int depth)
 {
-    return (!is_side_to_move_in_check);
+    return ((!is_side_to_move_in_check)
+            && ((static_evaluation - (depth * 8)) >= beta));
+}
+
+inline bool Search_Work::should_do_internal_iterative_reductions(
+    bool did_transposition_table_hit)
+{
+    return (!did_transposition_table_hit);
 }
