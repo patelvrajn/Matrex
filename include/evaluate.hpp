@@ -43,6 +43,9 @@ class Evaluator
     template <PIECE_COLOR side>
     inline Bitboard weak_squares() const;
 
+    template <PIECE_COLOR side, EGAME_PHASE phase>
+    inline T weak_square_score() const;
+
   private:
 
     const Game_Phased_Eval_Weights<T>& m_weights;
@@ -163,6 +166,29 @@ class Evaluator
         return tables;
     }();
 
+    inline static const Multi_Array<Non_Linear_Response_Table,
+                                    NUM_OF_GAME_PHASES,
+                                    NUM_OF_PLAYERS>
+        m_weak_square_nlr_tables = []
+    {
+        Multi_Array<Non_Linear_Response_Table,
+                    NUM_OF_GAME_PHASES,
+                    NUM_OF_PLAYERS> tables;
+        for (std::size_t phase = 0; phase < NUM_OF_GAME_PHASES; ++phase)
+        {
+            const auto& parameters =
+                (phase == MIDDLE_GAME)
+                    ? TUNED_MIDDLE_GAME_WEAK_SQUARE_NLR_WEIGHTS
+                    : TUNED_END_GAME_WEAK_SQUARE_NLR_WEIGHTS;
+            for (std::size_t side = 0; side < NUM_OF_PLAYERS; ++side)
+            {
+                tables[phase][side] =
+                    Non_Linear_Response_Table(parameters[side]);
+            }
+        }
+        return tables;
+    }();
+
     // The 2 is the number of maximum attacks per pawn.
     static constexpr std::size_t MAX_PAWN_DOMINANCE =
         NUM_OF_PIECES_PER_PLAYER * NUM_OF_PAWNS_PER_PLAYER * 2;
@@ -244,6 +270,7 @@ T Evaluator<T>::phased_evaluate_template_typed() const
     T mobility;
     T piece_square;
     T pawn_dominance;
+    T weak_square;
 
     if (moving_side == PIECE_COLOR::WHITE)
     {
@@ -256,6 +283,8 @@ T Evaluator<T>::phased_evaluate_template_typed() const
                      - piece_square_score<PIECE_COLOR::BLACK, phase>();
         pawn_dominance = pawn_dominance_score<PIECE_COLOR::WHITE, phase>()
                        - pawn_dominance_score<PIECE_COLOR::BLACK, phase>();
+        weak_square = weak_square_score<PIECE_COLOR::WHITE, phase>()
+                    - weak_square_score<PIECE_COLOR::BLACK, phase>();
     }
     else
     {
@@ -268,9 +297,12 @@ T Evaluator<T>::phased_evaluate_template_typed() const
                      - piece_square_score<PIECE_COLOR::WHITE, phase>();
         pawn_dominance = pawn_dominance_score<PIECE_COLOR::BLACK, phase>()
                        - pawn_dominance_score<PIECE_COLOR::WHITE, phase>();
+        weak_square = weak_square_score<PIECE_COLOR::BLACK, phase>()
+                    - weak_square_score<PIECE_COLOR::WHITE, phase>();
     }
 
-    const T evaluation = material + mobility + piece_square + pawn_dominance;
+    const T evaluation =
+        material + mobility + piece_square + pawn_dominance + weak_square;
 
     return evaluation;
 }
@@ -553,6 +585,29 @@ inline T Evaluator<T>::pawn_dominance_score() const
         }
     }
     return dominance;
+}
+
+template <typename T>
+template <PIECE_COLOR side, EGAME_PHASE phase>
+inline T Evaluator<T>::weak_square_score() const
+{
+    T square_sum = constant_conversion<phase>(0.0);
+    for (const Square square : weak_squares<side>())
+    {
+        square_sum +=
+            m_weights[phase].weak_square_tables[side][square.get_index()];
+    }
+
+    if constexpr (std::is_same_v<T, Matrex_FP_Int>)
+    {
+        return m_weak_square_nlr_tables[phase][side].lookup(square_sum);
+    }
+    else
+    {
+        return Non_Linear_Response<T>(
+                   m_weights[phase].weak_square_NLR_parameters[side])
+            .value(square_sum);
+    }
 }
 
 /*******************************************************************************
