@@ -40,6 +40,9 @@ class Evaluator
     template <PIECE_COLOR moving_side, EGAME_PHASE phase>
     inline T pawn_dominance_score() const;
 
+    template <PIECE_COLOR side>
+    inline Bitboard weak_squares() const;
+
   private:
 
     const Game_Phased_Eval_Weights<T>& m_weights;
@@ -557,6 +560,34 @@ inline T Evaluator<T>::pawn_dominance_score() const
  * HELPER FUNCTIONS FOR EVALUATOR
  *
  *******************************************************************************/
+
+template <typename T>
+template <PIECE_COLOR side>
+inline Bitboard Evaluator<T>::weak_squares() const
+{
+    const Bitboard pawns =
+        m_chess_board.get_piece_occupancies(side, PIECES::PAWN);
+
+    Bitboard defendable;
+    if constexpr (side == PIECE_COLOR::WHITE)
+    {
+        defendable = ((pawns >> 7) & NOT_A_FILE)
+                   | ((pawns >> 9) & NOT_H_FILE); // Rank X
+        defendable |= defendable >> 8; // Rank X and X + 1
+        defendable |= defendable >> 16; // Rank X to X + 3
+        defendable |= defendable >> 32; // Rank X to X + 7
+    }
+    else
+    {
+        defendable = ((pawns << 7) & NOT_H_FILE)
+                   | ((pawns << 9) & NOT_A_FILE);
+        defendable |= defendable << 8;
+        defendable |= defendable << 16;
+        defendable |= defendable << 32;
+    }
+
+    return ~defendable;
+}
 
 template <typename T>
 template <PIECE_COLOR side, EGAME_PHASE phase>
