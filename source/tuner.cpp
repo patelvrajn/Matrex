@@ -855,9 +855,8 @@ void Tuner::print_phase_header(const Evaluation_Weights<double>& weights,
              << "BACKWARDS_MOVEMENT_MOBILITY_WEIGHT," << prefix
              << "PIECE_SQUARE_NLR_WEIGHTS," << prefix << "PIECE_SQUARE_TABLE,"
              << prefix << "INTERACTIVE_PIECE_SQUARE_NLR_WEIGHTS," << prefix
-             << "PAWN_DOMINANCE_NLR_WEIGHTS," << prefix
-             << "WEAK_SQUARE_TABLE," << prefix
-             << "WEAK_SQUARE_NLR_WEIGHTS);" << std::endl;
+             << "PAWN_DOMINANCE_NLR_WEIGHTS," << prefix << "WEAK_SQUARE_TABLE,"
+             << prefix << "WEAK_SQUARE_NLR_WEIGHTS);" << std::endl;
 }
 
 void Tuner::print_header_file(const Game_Phased_Eval_Weights<double>& weights)

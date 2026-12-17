@@ -144,7 +144,7 @@ class Evaluation_Weights
         const Multi_Array<NLR_Parameters<T>, NUM_OF_PLAYERS>
             interactive_piece_square_NLR_weights,
         const Multi_Array<NLR_Parameters<T>, NUM_OF_UNIQUE_PIECES_PER_PLAYER>
-            pawn_dominance_NLR_weights,
+                                     pawn_dominance_NLR_weights,
         const Weak_Square_Table_Type weak_square_weights,
         const Multi_Array<NLR_Parameters<T>, NUM_OF_PLAYERS>
             weak_square_NLR_weights) :
@@ -266,9 +266,8 @@ class Evaluation_Weights
     Multi_Array<NLR_Parameters<T>, NUM_OF_UNIQUE_PIECES_PER_PLAYER>
         pawn_dominance_NLR_parameters;
 
-    Weak_Square_Table_Type weak_square_tables;
-    Multi_Array<NLR_Parameters<T>, NUM_OF_PLAYERS>
-        weak_square_NLR_parameters;
+    Weak_Square_Table_Type                         weak_square_tables;
+    Multi_Array<NLR_Parameters<T>, NUM_OF_PLAYERS> weak_square_NLR_parameters;
 
     T&       operator[](std::size_t index);
     const T& operator[](std::size_t index) const;

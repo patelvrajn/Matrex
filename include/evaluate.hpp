@@ -173,7 +173,8 @@ class Evaluator
     {
         Multi_Array<Non_Linear_Response_Table,
                     NUM_OF_GAME_PHASES,
-                    NUM_OF_PLAYERS> tables;
+                    NUM_OF_PLAYERS>
+            tables;
         for (std::size_t phase = 0; phase < NUM_OF_GAME_PHASES; ++phase)
         {
             const auto& parameters =
@@ -626,16 +627,15 @@ inline Bitboard Evaluator<T>::weak_squares() const
     Bitboard defendable;
     if constexpr (side == PIECE_COLOR::WHITE)
     {
-        defendable = ((pawns >> 7) & NOT_A_FILE)
-                   | ((pawns >> 9) & NOT_H_FILE); // Rank X
-        defendable |= defendable >> 8; // Rank X and X + 1
+        defendable =
+            ((pawns >> 7) & NOT_A_FILE) | ((pawns >> 9) & NOT_H_FILE); // Rank X
+        defendable |= defendable >> 8;  // Rank X and X + 1
         defendable |= defendable >> 16; // Rank X to X + 3
         defendable |= defendable >> 32; // Rank X to X + 7
     }
     else
     {
-        defendable = ((pawns << 7) & NOT_H_FILE)
-                   | ((pawns << 9) & NOT_A_FILE);
+        defendable  = ((pawns << 7) & NOT_H_FILE) | ((pawns << 9) & NOT_A_FILE);
         defendable |= defendable << 8;
         defendable |= defendable << 16;
         defendable |= defendable << 32;
