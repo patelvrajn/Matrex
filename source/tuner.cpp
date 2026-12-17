@@ -89,7 +89,10 @@ Game_Phased_Eval_Weights<double> Tuner::init_weights()
         for (uint8_t color = PIECE_COLOR::WHITE; color <= PIECE_COLOR::BLACK;
              ++color)
         {
-            phase_weights.weak_square_NLR_parameters[color] = random_nlr(1);
+            for (auto& parameters : phase_weights.outpost_NLR_parameters[color])
+            {
+                parameters = random_nlr(1);
+            }
             for (uint8_t square = 0; square < NUM_OF_SQUARES_ON_CHESS_BOARD;
                  ++square)
             {
@@ -825,22 +828,25 @@ void Tuner::print_phase_header(const Evaluation_Weights<double>& weights,
                              weights.interactive_piece_square_NLR_parameters);
     m_output << ";" << std::endl;
 
+    // Pawn Dominance
     m_output << "constexpr Multi_Array<NLR_Parameters<Matrex_FP_Int>, "
                 "NUM_OF_UNIQUE_PIECES_PER_PLAYER> "
              << prefix << "PAWN_DOMINANCE_NLR_WEIGHTS = ";
     print_multi_array_as_cpp(m_output, weights.pawn_dominance_NLR_parameters);
     m_output << ";" << std::endl;
 
-    // Weak squares
+    // Weak Square
     m_output << "constexpr Multi_Array<Matrex_FP_Int, NUM_OF_PLAYERS, "
                 "NUM_OF_SQUARES_ON_CHESS_BOARD> "
              << prefix << "WEAK_SQUARE_TABLE = ";
     print_multi_array_as_cpp(m_output, weights.weak_square_tables);
     m_output << ";" << std::endl;
+
+    // Outposts
     m_output << "constexpr Multi_Array<NLR_Parameters<Matrex_FP_Int>, "
-                "NUM_OF_PLAYERS> "
-             << prefix << "WEAK_SQUARE_NLR_WEIGHTS = ";
-    print_multi_array_as_cpp(m_output, weights.weak_square_NLR_parameters);
+                "NUM_OF_PLAYERS, NUM_OF_OUTPOST_PIECE_TYPES> "
+             << prefix << "OUTPOST_NLR_WEIGHTS = ";
+    print_multi_array_as_cpp(m_output, weights.outpost_NLR_parameters);
     m_output << ";" << std::endl;
 
     // Weights
@@ -856,7 +862,7 @@ void Tuner::print_phase_header(const Evaluation_Weights<double>& weights,
              << "PIECE_SQUARE_NLR_WEIGHTS," << prefix << "PIECE_SQUARE_TABLE,"
              << prefix << "INTERACTIVE_PIECE_SQUARE_NLR_WEIGHTS," << prefix
              << "PAWN_DOMINANCE_NLR_WEIGHTS," << prefix << "WEAK_SQUARE_TABLE,"
-             << prefix << "WEAK_SQUARE_NLR_WEIGHTS);" << std::endl;
+             << prefix << "OUTPOST_NLR_WEIGHTS);" << std::endl;
 }
 
 void Tuner::print_header_file(const Game_Phased_Eval_Weights<double>& weights)

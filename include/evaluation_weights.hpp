@@ -3,6 +3,9 @@
 #include "globals.hpp"
 #include "non_linear_response.hpp"
 
+constexpr std::size_t NUM_OF_OUTPOST_PIECE_TYPES =
+    PIECES::QUEEN - PIECES::KNIGHT + 1;
+
 template <typename T>
 class Evaluation_Weights
 {
@@ -30,9 +33,11 @@ class Evaluation_Weights
       T, T, T, T, T, Piece_Square_Table_Type, T, T, T, T, T, T, T, T, T, T, T, 
       T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, 
       T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T,
-      T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T,
-      Weak_Square_Table_Type, T, T, T, T, T, T, T, T, T, T,
-      T, T, T, T, T, T, T, T, T, T>;
+      T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, 
+      Weak_Square_Table_Type, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, 
+      T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, 
+      T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, 
+      T, T, T, T, T, T, T, T, T, T, T, T, T>;
     // clang-format on
 
   public:
@@ -51,7 +56,7 @@ class Evaluation_Weights
         interactive_piece_square_NLR_parameters {},
         pawn_dominance_NLR_parameters {},
         weak_square_tables {},
-        weak_square_NLR_parameters {},
+        outpost_NLR_parameters {},
         m_weight_ref_array(
             NLR_ARRAY_FIELDS(material_NLR_parameters, PIECES::PAWN),
             NLR_ARRAY_FIELDS(material_NLR_parameters, PIECES::KNIGHT),
@@ -118,8 +123,14 @@ class Evaluation_Weights
             NLR_ARRAY_FIELDS(pawn_dominance_NLR_parameters, PIECES::QUEEN),
             NLR_ARRAY_FIELDS(pawn_dominance_NLR_parameters, PIECES::KING),
             weak_square_tables,
-            NLR_ARRAY_FIELDS(weak_square_NLR_parameters, PIECE_COLOR::WHITE),
-            NLR_ARRAY_FIELDS(weak_square_NLR_parameters, PIECE_COLOR::BLACK))
+            NLR_2D_ARRAY_FIELDS(outpost_NLR_parameters, PIECE_COLOR::WHITE, 0),
+            NLR_2D_ARRAY_FIELDS(outpost_NLR_parameters, PIECE_COLOR::WHITE, 1),
+            NLR_2D_ARRAY_FIELDS(outpost_NLR_parameters, PIECE_COLOR::WHITE, 2),
+            NLR_2D_ARRAY_FIELDS(outpost_NLR_parameters, PIECE_COLOR::WHITE, 3),
+            NLR_2D_ARRAY_FIELDS(outpost_NLR_parameters, PIECE_COLOR::BLACK, 0),
+            NLR_2D_ARRAY_FIELDS(outpost_NLR_parameters, PIECE_COLOR::BLACK, 1),
+            NLR_2D_ARRAY_FIELDS(outpost_NLR_parameters, PIECE_COLOR::BLACK, 2),
+            NLR_2D_ARRAY_FIELDS(outpost_NLR_parameters, PIECE_COLOR::BLACK, 3))
     {
     }
 
@@ -146,8 +157,9 @@ class Evaluation_Weights
         const Multi_Array<NLR_Parameters<T>, NUM_OF_UNIQUE_PIECES_PER_PLAYER>
                                      pawn_dominance_NLR_weights,
         const Weak_Square_Table_Type weak_square_weights,
-        const Multi_Array<NLR_Parameters<T>, NUM_OF_PLAYERS>
-            weak_square_NLR_weights) :
+        const Multi_Array<NLR_Parameters<T>,
+                          NUM_OF_PLAYERS,
+                          NUM_OF_OUTPOST_PIECE_TYPES> outpost_NLR_weights) :
         material_NLR_parameters(material_NLR_weights),
         material(material_weights),
         piece_mobility_NLR_parameters(piece_mobility_NLR_weights),
@@ -162,7 +174,7 @@ class Evaluation_Weights
             interactive_piece_square_NLR_weights),
         pawn_dominance_NLR_parameters(pawn_dominance_NLR_weights),
         weak_square_tables(weak_square_weights),
-        weak_square_NLR_parameters(weak_square_NLR_weights),
+        outpost_NLR_parameters(outpost_NLR_weights),
         m_weight_ref_array(
             NLR_ARRAY_FIELDS(material_NLR_parameters, PIECES::PAWN),
             NLR_ARRAY_FIELDS(material_NLR_parameters, PIECES::KNIGHT),
@@ -229,8 +241,14 @@ class Evaluation_Weights
             NLR_ARRAY_FIELDS(pawn_dominance_NLR_parameters, PIECES::QUEEN),
             NLR_ARRAY_FIELDS(pawn_dominance_NLR_parameters, PIECES::KING),
             weak_square_tables,
-            NLR_ARRAY_FIELDS(weak_square_NLR_parameters, PIECE_COLOR::WHITE),
-            NLR_ARRAY_FIELDS(weak_square_NLR_parameters, PIECE_COLOR::BLACK))
+            NLR_2D_ARRAY_FIELDS(outpost_NLR_parameters, PIECE_COLOR::WHITE, 0),
+            NLR_2D_ARRAY_FIELDS(outpost_NLR_parameters, PIECE_COLOR::WHITE, 1),
+            NLR_2D_ARRAY_FIELDS(outpost_NLR_parameters, PIECE_COLOR::WHITE, 2),
+            NLR_2D_ARRAY_FIELDS(outpost_NLR_parameters, PIECE_COLOR::WHITE, 3),
+            NLR_2D_ARRAY_FIELDS(outpost_NLR_parameters, PIECE_COLOR::BLACK, 0),
+            NLR_2D_ARRAY_FIELDS(outpost_NLR_parameters, PIECE_COLOR::BLACK, 1),
+            NLR_2D_ARRAY_FIELDS(outpost_NLR_parameters, PIECE_COLOR::BLACK, 2),
+            NLR_2D_ARRAY_FIELDS(outpost_NLR_parameters, PIECE_COLOR::BLACK, 3))
     {
     }
 
@@ -266,8 +284,10 @@ class Evaluation_Weights
     Multi_Array<NLR_Parameters<T>, NUM_OF_UNIQUE_PIECES_PER_PLAYER>
         pawn_dominance_NLR_parameters;
 
-    Weak_Square_Table_Type                         weak_square_tables;
-    Multi_Array<NLR_Parameters<T>, NUM_OF_PLAYERS> weak_square_NLR_parameters;
+    Weak_Square_Table_Type weak_square_tables;
+
+    Multi_Array<NLR_Parameters<T>, NUM_OF_PLAYERS, NUM_OF_OUTPOST_PIECE_TYPES>
+        outpost_NLR_parameters;
 
     T&       operator[](std::size_t index);
     const T& operator[](std::size_t index) const;

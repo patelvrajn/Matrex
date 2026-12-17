@@ -44,7 +44,7 @@ class Evaluator
     inline Bitboard weak_squares() const;
 
     template <PIECE_COLOR side, EGAME_PHASE phase>
-    inline T weak_square_score() const;
+    inline T outpost_score() const;
 
   private:
 
@@ -168,23 +168,28 @@ class Evaluator
 
     inline static const Multi_Array<Non_Linear_Response_Table,
                                     NUM_OF_GAME_PHASES,
-                                    NUM_OF_PLAYERS>
-        m_weak_square_nlr_tables = []
+                                    NUM_OF_PLAYERS,
+                                    NUM_OF_OUTPOST_PIECE_TYPES>
+        m_outpost_nlr_tables = []
     {
         Multi_Array<Non_Linear_Response_Table,
                     NUM_OF_GAME_PHASES,
-                    NUM_OF_PLAYERS>
+                    NUM_OF_PLAYERS,
+                    NUM_OF_OUTPOST_PIECE_TYPES>
             tables;
         for (std::size_t phase = 0; phase < NUM_OF_GAME_PHASES; ++phase)
         {
-            const auto& parameters =
-                (phase == MIDDLE_GAME)
-                    ? TUNED_MIDDLE_GAME_WEAK_SQUARE_NLR_WEIGHTS
-                    : TUNED_END_GAME_WEAK_SQUARE_NLR_WEIGHTS;
+            const auto& parameters = (phase == MIDDLE_GAME)
+                                       ? TUNED_MIDDLE_GAME_OUTPOST_NLR_WEIGHTS
+                                       : TUNED_END_GAME_OUTPOST_NLR_WEIGHTS;
             for (std::size_t side = 0; side < NUM_OF_PLAYERS; ++side)
             {
-                tables[phase][side] =
-                    Non_Linear_Response_Table(parameters[side]);
+                for (std::size_t piece = 0; piece < NUM_OF_OUTPOST_PIECE_TYPES;
+                     ++piece)
+                {
+                    tables[phase][side][piece] =
+                        Non_Linear_Response_Table(parameters[side][piece]);
+                }
             }
         }
         return tables;
@@ -271,7 +276,7 @@ T Evaluator<T>::phased_evaluate_template_typed() const
     T mobility;
     T piece_square;
     T pawn_dominance;
-    T weak_square;
+    T outpost;
 
     if (moving_side == PIECE_COLOR::WHITE)
     {
@@ -284,8 +289,8 @@ T Evaluator<T>::phased_evaluate_template_typed() const
                      - piece_square_score<PIECE_COLOR::BLACK, phase>();
         pawn_dominance = pawn_dominance_score<PIECE_COLOR::WHITE, phase>()
                        - pawn_dominance_score<PIECE_COLOR::BLACK, phase>();
-        weak_square = weak_square_score<PIECE_COLOR::WHITE, phase>()
-                    - weak_square_score<PIECE_COLOR::BLACK, phase>();
+        outpost = outpost_score<PIECE_COLOR::WHITE, phase>()
+                - outpost_score<PIECE_COLOR::BLACK, phase>();
     }
     else
     {
@@ -298,12 +303,12 @@ T Evaluator<T>::phased_evaluate_template_typed() const
                      - piece_square_score<PIECE_COLOR::WHITE, phase>();
         pawn_dominance = pawn_dominance_score<PIECE_COLOR::BLACK, phase>()
                        - pawn_dominance_score<PIECE_COLOR::WHITE, phase>();
-        weak_square = weak_square_score<PIECE_COLOR::BLACK, phase>()
-                    - weak_square_score<PIECE_COLOR::WHITE, phase>();
+        outpost = outpost_score<PIECE_COLOR::BLACK, phase>()
+                - outpost_score<PIECE_COLOR::WHITE, phase>();
     }
 
     const T evaluation =
-        material + mobility + piece_square + pawn_dominance + weak_square;
+        material + mobility + piece_square + pawn_dominance + outpost;
 
     return evaluation;
 }
@@ -588,27 +593,71 @@ inline T Evaluator<T>::pawn_dominance_score() const
     return dominance;
 }
 
+// Both the piece and its guarding pawn must occupy enemy weak squares.
+// Sum their enemy weak square table weights per guarded piece type before its
+// NLR (Notice, the sum is is a difference since the opponent's weak square
+// table is expected to be negative values for their weak squares but their weak
+// squares are our gain).
 template <typename T>
 template <PIECE_COLOR side, EGAME_PHASE phase>
-inline T Evaluator<T>::weak_square_score() const
+inline T Evaluator<T>::outpost_score() const
 {
-    T square_sum = constant_conversion<phase>(0.0);
-    for (const Square square : weak_squares<side>())
+    constexpr PIECE_COLOR enemy = ~side;
+
+    const Bitboard enemy_weak_squares = weak_squares<enemy>();
+
+    const Bitboard guarding_pawns =
+        m_chess_board.get_piece_occupancies(side, PIECES::PAWN)
+        & enemy_weak_squares;
+
+    const Bitboard guarded_squares =
+        (side == PIECE_COLOR::WHITE)
+            ? ((guarding_pawns >> 7) & NOT_A_FILE)
+                  | ((guarding_pawns >> 9) & NOT_H_FILE)
+            : ((guarding_pawns << 7) & NOT_H_FILE)
+                  | ((guarding_pawns << 9) & NOT_A_FILE);
+
+    T score = constant_conversion<phase>(0.0);
+    for (uint8_t piece = PIECES::KNIGHT; piece <= PIECES::QUEEN; ++piece)
     {
-        square_sum +=
-            m_weights[phase].weak_square_tables[side][square.get_index()];
+        const Bitboard outposts =
+            m_chess_board.get_piece_occupancies(side,
+                                                static_cast<PIECES>(piece))
+            & enemy_weak_squares & guarded_squares;
+
+        if (outposts == EMPTY_BITBOARD) { continue; }
+
+        T square_sum = constant_conversion<phase>(0.0);
+        for (const Square square : outposts)
+        {
+            square_sum -=
+                m_weights[phase].weak_square_tables[enemy][square.get_index()];
+
+            const Bitboard guards =
+                mask_pawn_attacks(enemy, square) & guarding_pawns;
+
+            for (const Square pawn : guards)
+            {
+                square_sum -= m_weights[phase]
+                                  .weak_square_tables[enemy][pawn.get_index()];
+            }
+        }
+
+        const std::size_t index = piece - PIECES::KNIGHT;
+        if constexpr (std::is_same_v<T, Matrex_FP_Int>)
+        {
+            score +=
+                m_outpost_nlr_tables[phase][side][index].lookup(square_sum);
+        }
+        else
+        {
+            score += Non_Linear_Response<T>(
+                         m_weights[phase].outpost_NLR_parameters[side][index])
+                         .value(square_sum);
+        }
     }
 
-    if constexpr (std::is_same_v<T, Matrex_FP_Int>)
-    {
-        return m_weak_square_nlr_tables[phase][side].lookup(square_sum);
-    }
-    else
-    {
-        return Non_Linear_Response<T>(
-                   m_weights[phase].weak_square_NLR_parameters[side])
-            .value(square_sum);
-    }
+    return score;
 }
 
 /*******************************************************************************
