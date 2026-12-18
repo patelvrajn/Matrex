@@ -632,15 +632,6 @@ inline T Evaluator<T>::outpost_score() const
         {
             square_sum -=
                 m_weights[phase].weak_square_tables[enemy][square.get_index()];
-
-            const Bitboard guards =
-                mask_pawn_attacks(enemy, square) & guarding_pawns;
-
-            for (const Square pawn : guards)
-            {
-                square_sum -= m_weights[phase]
-                                  .weak_square_tables[enemy][pawn.get_index()];
-            }
         }
 
         const std::size_t index = piece - PIECES::KNIGHT;
