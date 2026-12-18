@@ -4,7 +4,7 @@
 #include "non_linear_response.hpp"
 
 constexpr std::size_t NUM_OF_OUTPOST_PIECE_TYPES =
-    PIECES::QUEEN - PIECES::KNIGHT + 1;
+    PIECES::BISHOP - PIECES::KNIGHT + 1;
 
 template <typename T>
 class Evaluation_Weights
@@ -35,9 +35,7 @@ class Evaluation_Weights
       T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T,
       T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, 
       Weak_Square_Table_Type, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, 
-      T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, 
-      T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, 
-      T, T, T, T, T, T, T, T, T, T, T, T, T>;
+      T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T, T>;
     // clang-format on
 
   public:
@@ -125,12 +123,8 @@ class Evaluation_Weights
             weak_square_tables,
             NLR_2D_ARRAY_FIELDS(outpost_NLR_parameters, PIECE_COLOR::WHITE, 0),
             NLR_2D_ARRAY_FIELDS(outpost_NLR_parameters, PIECE_COLOR::WHITE, 1),
-            NLR_2D_ARRAY_FIELDS(outpost_NLR_parameters, PIECE_COLOR::WHITE, 2),
-            NLR_2D_ARRAY_FIELDS(outpost_NLR_parameters, PIECE_COLOR::WHITE, 3),
             NLR_2D_ARRAY_FIELDS(outpost_NLR_parameters, PIECE_COLOR::BLACK, 0),
-            NLR_2D_ARRAY_FIELDS(outpost_NLR_parameters, PIECE_COLOR::BLACK, 1),
-            NLR_2D_ARRAY_FIELDS(outpost_NLR_parameters, PIECE_COLOR::BLACK, 2),
-            NLR_2D_ARRAY_FIELDS(outpost_NLR_parameters, PIECE_COLOR::BLACK, 3))
+            NLR_2D_ARRAY_FIELDS(outpost_NLR_parameters, PIECE_COLOR::BLACK, 1))
     {
     }
 
@@ -243,12 +237,8 @@ class Evaluation_Weights
             weak_square_tables,
             NLR_2D_ARRAY_FIELDS(outpost_NLR_parameters, PIECE_COLOR::WHITE, 0),
             NLR_2D_ARRAY_FIELDS(outpost_NLR_parameters, PIECE_COLOR::WHITE, 1),
-            NLR_2D_ARRAY_FIELDS(outpost_NLR_parameters, PIECE_COLOR::WHITE, 2),
-            NLR_2D_ARRAY_FIELDS(outpost_NLR_parameters, PIECE_COLOR::WHITE, 3),
             NLR_2D_ARRAY_FIELDS(outpost_NLR_parameters, PIECE_COLOR::BLACK, 0),
-            NLR_2D_ARRAY_FIELDS(outpost_NLR_parameters, PIECE_COLOR::BLACK, 1),
-            NLR_2D_ARRAY_FIELDS(outpost_NLR_parameters, PIECE_COLOR::BLACK, 2),
-            NLR_2D_ARRAY_FIELDS(outpost_NLR_parameters, PIECE_COLOR::BLACK, 3))
+            NLR_2D_ARRAY_FIELDS(outpost_NLR_parameters, PIECE_COLOR::BLACK, 1))
     {
     }
 

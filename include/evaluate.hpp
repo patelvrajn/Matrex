@@ -618,7 +618,7 @@ inline T Evaluator<T>::outpost_score() const
                   | ((guarding_pawns << 9) & NOT_A_FILE);
 
     T score = constant_conversion<phase>(0.0);
-    for (uint8_t piece = PIECES::KNIGHT; piece <= PIECES::QUEEN; ++piece)
+    for (uint8_t piece = PIECES::KNIGHT; piece <= PIECES::BISHOP; ++piece)
     {
         const Bitboard outposts =
             m_chess_board.get_piece_occupancies(side,
