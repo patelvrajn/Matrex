@@ -604,6 +604,18 @@ inline T Evaluator<T>::outpost_score() const
 {
     constexpr PIECE_COLOR enemy = ~side;
 
+    constexpr Bitboard outpost_ranks =
+        Bitboard::get_rank_mask(ESQUARE::A3)
+        | Bitboard::get_rank_mask(ESQUARE::A4)
+        | Bitboard::get_rank_mask(ESQUARE::A5)
+        | Bitboard::get_rank_mask(ESQUARE::A6);
+
+    constexpr Bitboard knight_outpost_files =
+        Bitboard::get_file_mask(ESQUARE::C1)
+        | Bitboard::get_file_mask(ESQUARE::D1)
+        | Bitboard::get_file_mask(ESQUARE::E1)
+        | Bitboard::get_file_mask(ESQUARE::F1);
+
     const Bitboard enemy_weak_squares = weak_squares<enemy>();
 
     const Bitboard guarding_pawns =
@@ -620,10 +632,12 @@ inline T Evaluator<T>::outpost_score() const
     T score = constant_conversion<phase>(0.0);
     for (uint8_t piece = PIECES::KNIGHT; piece <= PIECES::BISHOP; ++piece)
     {
-        const Bitboard outposts =
+        Bitboard outposts =
             m_chess_board.get_piece_occupancies(side,
                                                 static_cast<PIECES>(piece))
-            & enemy_weak_squares & guarded_squares;
+            & enemy_weak_squares & guarded_squares & outpost_ranks;
+
+        if (piece == PIECES::KNIGHT) { outposts &= knight_outpost_files; }
 
         if (outposts == EMPTY_BITBOARD) { continue; }
 
