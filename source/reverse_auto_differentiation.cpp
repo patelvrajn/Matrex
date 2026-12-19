@@ -144,18 +144,18 @@ void AD_Adjoint_Log2::operator()(
     left_node().adjoint() += value() / (left_node().value() * LN_2);
 }
 
-AD_Node::AD_Node() : m_adjoint(nullptr) {}
+AD_Node::AD_Node() = default;
 
-AD_Node::AD_Node(const double value) : m_value(value), m_adjoint(nullptr) {}
+AD_Node::AD_Node(const double value) : m_value(value) {}
 
-AD_Node::AD_Node(const double value, AD_Adjoint_Pointer adjoint) :
+AD_Node::AD_Node(const double value, Resource_Unique_Ptr<AD_Adjoint> adjoint) :
     m_value(value), m_adjoint(std::move(adjoint))
 {
 }
 
-AD_Node::AD_Node(double             value,
-                 AD_Adjoint_Pointer adjoint,
-                 const std::size_t  weight_index) :
+AD_Node::AD_Node(double                          value,
+                 Resource_Unique_Ptr<AD_Adjoint> adjoint,
+                 const std::size_t               weight_index) :
     m_value(value), m_adjoint(std::move(adjoint)), m_weight_index(weight_index)
 {
 }
@@ -164,7 +164,12 @@ double& AD_Node::value() { return m_value; }
 
 const double& AD_Node::value() const { return m_value; }
 
-AD_Tape::AD_Tape() {}
+AD_Tape::AD_Tape(Optional_Reference<std::pmr::memory_resource> upstream) :
+    m_storage(upstream.has_ref() ? &upstream.get_ref()
+                                 : std::pmr::get_default_resource()),
+    m_tape(&m_storage)
+{
+}
 
 std::reference_wrapper<AD_Node> AD_Tape::push(AD_Node&& node)
 {

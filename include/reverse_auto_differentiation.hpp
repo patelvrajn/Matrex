@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <memory_resource>
 #include <deque>
 
 #include "globals.hpp"
@@ -58,6 +59,8 @@ class AD_Adjoint
   public:
 
     AD_Adjoint();
+
+    virtual ~AD_Adjoint() = default;
 
     AD_Adjoint(const double value);
 
@@ -220,8 +223,6 @@ class AD_Adjoint_Log2 : public AD_Adjoint
     operator()(MAYBE_UNUSED const std::initializer_list<double> args) override;
 };
 
-using AD_Adjoint_Pointer = std::unique_ptr<AD_Adjoint>;
-
 //==============================================================================
 // Automatic Differentiation Node Class
 //
@@ -236,11 +237,11 @@ class AD_Node
 
     AD_Node(const double value);
 
-    AD_Node(const double value, AD_Adjoint_Pointer adjoint);
+    AD_Node(const double value, Resource_Unique_Ptr<AD_Adjoint> adjoint);
 
-    AD_Node(const double       value,
-            AD_Adjoint_Pointer adjoint,
-            const std::size_t  weight_index);
+    AD_Node(const double                    value,
+            Resource_Unique_Ptr<AD_Adjoint> adjoint,
+            const std::size_t               weight_index);
 
     double& value();
 
@@ -254,8 +255,8 @@ class AD_Node
 
   private:
 
-    double             m_value   = 0.0;
-    AD_Adjoint_Pointer m_adjoint = nullptr;
+    double                          m_value = 0.0;
+    Resource_Unique_Ptr<AD_Adjoint> m_adjoint;
 
     int64_t m_weight_index = -1;
 };
@@ -269,7 +270,16 @@ class AD_Tape
 {
   public:
 
-    AD_Tape();
+    explicit AD_Tape(
+        Optional_Reference<std::pmr::memory_resource> upstream = {});
+
+    template <typename Adjoint, typename... Args>
+    Resource_Unique_Ptr<AD_Adjoint> make_adjoint(Args&&... args)
+    {
+        return Resource_Unique_Ptr<AD_Adjoint>(std::in_place_type<Adjoint>,
+                                               m_storage,
+                                               std::forward<Args>(args)...);
+    }
 
     std::reference_wrapper<AD_Node> push(AD_Node&& node);
 
@@ -285,7 +295,9 @@ class AD_Tape
 
   private:
 
-    std::deque<AD_Node> m_tape;
+    // Pool the memory for the tape to improve performance.
+    std::pmr::unsynchronized_pool_resource m_storage;
+    std::pmr::deque<AD_Node>               m_tape;
 };
 
 //==============================================================================
@@ -323,7 +335,8 @@ struct AD_Value
     {
         return {.tape = tape,
                 .node = tape.get_ref().push(
-                    AD_Node(value, std::make_unique<AD_Adjoint_No_Op>()))};
+                    AD_Node(value,
+                            tape.get_ref().make_adjoint<AD_Adjoint_No_Op>()))};
     }
 
     static AD_Value variable(Optional_Reference<AD_Tape> tape,
@@ -333,7 +346,7 @@ struct AD_Value
         return {.tape = tape,
                 .node = tape.get_ref().push(
                     AD_Node(value,
-                            std::make_unique<AD_Adjoint_No_Op>(),
+                            tape.get_ref().make_adjoint<AD_Adjoint_No_Op>(),
                             weight_index))};
     }
 
@@ -341,31 +354,36 @@ struct AD_Value
     {
         double result_value = value() + other.value();
 
-        return {.tape = this->tape,
-                .node = tape.get_ref().push(AD_Node(
-                    result_value,
-                    std::make_unique<AD_Adjoint_Addition>(node, other.node)))};
+        return {
+            .tape = this->tape,
+            .node = tape.get_ref().push(AD_Node(
+                result_value,
+                tape.get_ref().make_adjoint<AD_Adjoint_Addition>(node,
+                                                                 other.node)))};
     }
 
     AD_Value operator-(const AD_Value& other) const
     {
         double result_value = value() - other.value();
 
-        return {
-            .tape = this->tape,
-            .node = tape.get_ref().push(AD_Node(
-                result_value,
-                std::make_unique<AD_Adjoint_Subtraction>(node, other.node)))};
+        return {.tape = this->tape,
+                .node = tape.get_ref().push(
+                    AD_Node(result_value,
+                            tape.get_ref().make_adjoint<AD_Adjoint_Subtraction>(
+                                node,
+                                other.node)))};
     }
 
     AD_Value operator/(const AD_Value& other) const
     {
         double result_value = value() / other.value();
 
-        return {.tape = this->tape,
-                .node = tape.get_ref().push(AD_Node(
-                    result_value,
-                    std::make_unique<AD_Adjoint_Division>(node, other.node)))};
+        return {
+            .tape = this->tape,
+            .node = tape.get_ref().push(AD_Node(
+                result_value,
+                tape.get_ref().make_adjoint<AD_Adjoint_Division>(node,
+                                                                 other.node)))};
     }
 
     AD_Value operator*(const AD_Value& other) const
@@ -375,8 +393,9 @@ struct AD_Value
         return {.tape = this->tape,
                 .node = tape.get_ref().push(AD_Node(
                     result_value,
-                    std::make_unique<AD_Adjoint_Multiplication>(node,
-                                                                other.node)))};
+                    tape.get_ref().make_adjoint<AD_Adjoint_Multiplication>(
+                        node,
+                        other.node)))};
     }
 
     AD_Value operator-() const
@@ -384,9 +403,9 @@ struct AD_Value
         double result_value = -value();
 
         return {.tape = this->tape,
-                .node = tape.get_ref().push(
-                    AD_Node(result_value,
-                            std::make_unique<AD_Adjoint_Negation>(node)))};
+                .node = tape.get_ref().push(AD_Node(
+                    result_value,
+                    tape.get_ref().make_adjoint<AD_Adjoint_Negation>(node)))};
     }
 
     AD_Value operator+=(const AD_Value& other)

@@ -7,6 +7,8 @@
 #include <format>
 #include <functional>
 #include <iostream>
+#include <memory>
+#include <memory_resource>
 #include <optional>
 #include <stacktrace>
 #include <stdexcept>
@@ -543,6 +545,103 @@ class Optional_Reference
   private:
 
     std::optional<std::reference_wrapper<T>> m_optional_reference;
+};
+
+// =============================================================================
+// Resource Unique Pointer
+//
+// A unique pointer but the memory resource is a parameter.
+// =============================================================================
+template <typename T>
+class Resource_Unique_Ptr
+{
+  public:
+
+    Resource_Unique_Ptr() = default;
+
+    // Constructs an object (which can be polymorphic hence typename T vs
+    // Object) in the given memory resource (an abstract interface that defines
+    // how memory is allocated and deallocated).
+    //      - m_value is a reference to the object for which memory is allocated
+    //        by the memory resource (raw unintialized bytes) and the object is
+    //        constructed by polymorphic_allocator.
+    //      - m_resource is a reference to the memory resource.
+    //      - m_destroy is a reference to the function that destroys the object
+    //        and lets the memory resource handle the memory assigned to that
+    //        object, whether it be put it back in a pool or deallocate it.
+    template <typename Object, typename... Args>
+    Resource_Unique_Ptr(std::in_place_type_t<Object>,
+                        Optional_Reference<std::pmr::memory_resource> resource,
+                        Args&&... args) :
+        m_value(*std::pmr::polymorphic_allocator<Object>(&resource.get_ref())
+                     .template new_object<Object>(std::forward<Args>(args)...)),
+        m_resource(resource),
+        m_destroy(destroy<Object>)
+    {
+    }
+
+    ~Resource_Unique_Ptr() { release(); }
+
+    Resource_Unique_Ptr(const Resource_Unique_Ptr&)            = delete;
+    Resource_Unique_Ptr& operator=(const Resource_Unique_Ptr&) = delete;
+
+    Resource_Unique_Ptr(Resource_Unique_Ptr&& other) noexcept :
+        m_value(std::exchange(other.m_value, {})),
+        m_resource(other.m_resource),
+        m_destroy(other.m_destroy)
+    {
+    }
+
+    Resource_Unique_Ptr& operator=(Resource_Unique_Ptr&& other) noexcept
+    {
+        if (this != &other)
+        {
+            release();
+
+            // Transfers the reference of the object in other into this and
+            // empties other.m_value.
+            m_value = std::exchange(other.m_value, {});
+
+            m_resource = other.m_resource;
+            m_destroy  = other.m_destroy;
+        }
+        return *this;
+    }
+
+    explicit operator bool() const { return m_value.has_ref(); }
+
+    T& operator*() { return m_value.get_ref(); }
+
+    const T& operator*() const { return m_value.get_ref(); }
+
+  private:
+
+    using Destroy = void(Optional_Reference<T>,
+                         Optional_Reference<std::pmr::memory_resource>);
+
+    template <typename Object>
+    static void destroy(Optional_Reference<T>                         value,
+                        Optional_Reference<std::pmr::memory_resource> resource)
+    {
+        auto& object = static_cast<Object&>(value.get_ref());
+        std::pmr::polymorphic_allocator<Object>(&resource.get_ref())
+            .delete_object(&object);
+    }
+
+    // Destroys the object but with a safeguard that there exists a reference to
+    // an object.
+    void release() noexcept
+    {
+        if (m_value.has_ref())
+        {
+            m_destroy.get_ref()(m_value, m_resource);
+            m_value.unbound_ref();
+        }
+    }
+
+    Optional_Reference<T>                         m_value;
+    Optional_Reference<std::pmr::memory_resource> m_resource;
+    Optional_Reference<Destroy>                   m_destroy;
 };
 
 // =============================================================================
