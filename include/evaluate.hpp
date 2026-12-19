@@ -604,11 +604,10 @@ inline T Evaluator<T>::outpost_score() const
 {
     constexpr PIECE_COLOR enemy = ~side;
 
-    constexpr Bitboard outpost_ranks =
-        Bitboard::get_rank_mask(ESQUARE::A3)
-        | Bitboard::get_rank_mask(ESQUARE::A4)
-        | Bitboard::get_rank_mask(ESQUARE::A5)
-        | Bitboard::get_rank_mask(ESQUARE::A6);
+    constexpr Bitboard outpost_ranks = Bitboard::get_rank_mask(ESQUARE::A3)
+                                     | Bitboard::get_rank_mask(ESQUARE::A4)
+                                     | Bitboard::get_rank_mask(ESQUARE::A5)
+                                     | Bitboard::get_rank_mask(ESQUARE::A6);
 
     constexpr Bitboard knight_outpost_files =
         Bitboard::get_file_mask(ESQUARE::C1)
