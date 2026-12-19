@@ -124,8 +124,6 @@ Game_Phased_Eval_Weights<double> Tuner::tune()
     Tuner_Step_State global_state;
     global_state.weights = init_weights();
 
-    m_log << "[INFO] Initial weights: " << global_state.weights << std::endl;
-
     Game_Phased_Eval_Weights<double> best_weights = global_state.weights;
 
     const std::size_t num_of_mini_batches =
@@ -237,6 +235,9 @@ Game_Phased_Eval_Weights<double> Tuner::tune()
 
             // Assign the new global state as the average.
             global_state = average_state;
+
+            m_log << "[INFO] Epoch " << epoch << "; Timestep (" << t << "/"
+                  << num_of_mini_batches << ") completed." << std::endl;
 
             // Increment timestep.
             ++t;
