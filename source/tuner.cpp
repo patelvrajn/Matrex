@@ -238,9 +238,6 @@ Game_Phased_Eval_Weights<double> Tuner::tune()
             // Assign the new global state as the average.
             global_state = average_state;
 
-            m_log << "Weights at timestep " << t << " are; "
-                  << global_state.weights << std::endl;
-
             // Increment timestep.
             ++t;
         }
