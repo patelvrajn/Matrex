@@ -237,7 +237,8 @@ Game_Phased_Eval_Weights<double> Tuner::tune()
             global_state = average_state;
 
             m_log << "[INFO] Epoch " << epoch << "; Timestep (" << t << "/"
-                  << num_of_mini_batches << ") completed." << std::endl;
+                  << (epoch * num_of_mini_batches) << ") completed."
+                  << std::endl;
 
             // Increment timestep.
             ++t;
