@@ -552,25 +552,12 @@ void Tuner::ad_backward_pass(AD_Tape&                          tape,
     output.node.get_ref().adjoint().set_value(1.0);
 
     // Each tape node has to backpropagate it's adjoint to it's parent(s), this
-    // is simply done by calling the respective adjoint functors with their
-    // respective parameters. The weight tape contains only leaves and needs no
-    // reverse pass.
+    // is simply done by passing each node's value to its adjoint functor.
+    // Functors that do not need parameters ignore it. The weight tape contains
+    // only leaves and needs no reverse pass.
     for (auto& node : std::views::reverse(tape))
     {
-        auto& adjoint = node.adjoint();
-
-        if ((typeid(adjoint) == typeid(AD_Adjoint_Tanh))
-            || (typeid(adjoint) == typeid(AD_Adjoint_Exp))
-            || (typeid(adjoint) == typeid(AD_Adjoint_Sqrt))
-            || (typeid(adjoint) == typeid(AD_Adjoint_Pow))
-            || (typeid(adjoint) == typeid(AD_Adjoint_Exp2)))
-        {
-            adjoint({node.value()});
-        }
-        else
-        {
-            adjoint({});
-        }
+        node.adjoint()({node.value()});
     }
 
     for (auto& node : weight_tape)
