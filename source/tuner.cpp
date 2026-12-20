@@ -1,4 +1,5 @@
 #include "tuner.hpp"
+#include "timer.hpp"
 
 #include <iomanip>
 #include <memory>
@@ -154,6 +155,7 @@ Game_Phased_Eval_Weights<double> Tuner::tune()
 
     for (uint64_t epoch = 1; epoch <= TUNER_MAX_EPOCHS; ++epoch)
     {
+        Timer  epoch_timer;
         double weight_update_magnitude_average = 0;
 
         // Shuffling our mini batches diversifies the loss landscapes L_Xi (Xi
@@ -257,15 +259,19 @@ Game_Phased_Eval_Weights<double> Tuner::tune()
         const double training_loss_improvement =
             previous_epoch_training_loss - training_loss;
 
-        m_log << "[INFO] Epoch " << epoch
-              << ": Validation Loss = " << validation_loss
-              << "; Validation Loss Improvement = "
+        m_log << "[INFO] Epoch " << epoch << ':'
+              << "\n    Validation Loss = " << validation_loss
+              << "\n    Validation Loss Improvement = "
               << validation_loss_improvement
-              << "; Validation Loss Percent = " << validation_loss_percent
-              << "%" << "; Training Loss = " << training_loss
-              << "; Training Loss Improvement = " << training_loss_improvement
-              << "; Training Loss Percent = " << training_loss_percent << "%"
-              << "; Weight Update Average = " << weight_update_magnitude_average
+              << "\n    Validation Loss Percent = " << validation_loss_percent
+              << "%" << "\n    Training Loss = " << training_loss
+              << "\n    Training Loss Improvement = "
+              << training_loss_improvement
+              << "\n    Training Loss Percent = " << training_loss_percent
+              << "%"
+              << "\n    Weight Update Average = "
+              << weight_update_magnitude_average
+              << "\n    Time = " << epoch_timer.elapsed_formatted()
               << std::endl;
 
         if ((validation_loss_improvement < TUNER_LOSS_IMPROVEMENT_CUTOFF)
