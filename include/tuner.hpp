@@ -132,11 +132,9 @@ class Tuner
         return output;
     }
 
-    void ad_backward_pass(AD_Tape&                          tape,
-                          AD_Tape&                          weight_tape,
-                          AD_Value                          output,
-                          double                            gradient_scale,
-                          Game_Phased_Eval_Weights<double>& gradient) const;
+    void ad_backward_pass(AD_Tape& tape,
+                          AD_Value output,
+                          double   gradient_scale) const;
 
     double compute_loss(const Dataset&                          d,
                         const Game_Phased_Eval_Weights<double>& weights);

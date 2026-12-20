@@ -59,6 +59,12 @@ void AD_Adjoint_Multiplication::operator()(
     right_node().adjoint() += (value() * left_node().value());
 }
 
+void AD_Adjoint_Scalar::operator()(
+    MAYBE_UNUSED const std::initializer_list<double> args)
+{
+    left_node().adjoint().value() += value() * m_derivative;
+}
+
 void AD_Adjoint_Division::operator()(
     MAYBE_UNUSED const std::initializer_list<double> args)
 {

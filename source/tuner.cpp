@@ -542,14 +542,13 @@ Tuner_Eval_Params Tuner::compute_eval_params(const Mini_Batch& mini_batch) const
     return return_value;
 }
 
-void Tuner::ad_backward_pass(AD_Tape&                          tape,
-                             AD_Tape&                          weight_tape,
-                             AD_Value                          output,
-                             const double                      gradient_scale,
-                             Game_Phased_Eval_Weights<double>& gradient) const
+void Tuner::ad_backward_pass(AD_Tape&     tape,
+                             AD_Value     output,
+                             const double gradient_scale) const
 {
-    // The partial derivative of the output scalar with respect to itself is 1.
-    output.node.get_ref().adjoint().set_value(1.0);
+    // Start with the loss derivative (gradient scale) instead of 1 so leaf
+    // adjoints accumulate with the loss gradient.
+    output.node.get_ref().adjoint().set_value(gradient_scale);
 
     // Each tape node has to backpropagate it's adjoint to it's parent(s), this
     // is simply done by passing each node's value to its adjoint functor.
@@ -558,19 +557,6 @@ void Tuner::ad_backward_pass(AD_Tape&                          tape,
     for (auto& node : std::views::reverse(tape))
     {
         node.adjoint()({node.value()});
-    }
-
-    for (auto& node : weight_tape)
-    {
-        auto& adjoint = node.adjoint();
-
-        // Take the gradient per weight (partial derivatives) computed by the
-        // backward pass and store it in the gradient vector while scaling it by
-        // the given scale.
-        gradient[node.weight_index()] += adjoint.value() * gradient_scale;
-
-        // Reset the adjoint for the leaf node for the next backward pass.
-        adjoint.set_value(0.0);
     }
 
     tape.clear();
@@ -612,10 +598,13 @@ Tuner::compute_gradient(const Game_Phased_Eval_Weights<double>& weights,
         const double sigmoid_derivative = derivative_sigmoid(evaluation_white);
 
         ad_backward_pass(tape,
-                         weight_tape,
                          result,
-                         sign * (huber_loss_derivative * sigmoid_derivative),
-                         gradient);
+                         sign * (huber_loss_derivative * sigmoid_derivative));
+    }
+
+    for (const auto& node : weight_tape)
+    {
+        gradient[node.weight_index()] = node.adjoint().value();
     }
 
     gradient = gradient / static_cast<double>(N);

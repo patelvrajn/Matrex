@@ -113,6 +113,22 @@ class AD_Adjoint_No_Op : public AD_Adjoint
         MAYBE_UNUSED const std::initializer_list<double> args = {}) override;
 };
 
+class AD_Adjoint_Scalar : public AD_Adjoint
+{
+  public:
+
+    AD_Adjoint_Scalar(Optional_Reference<AD_Node> parent, double derivative) :
+        AD_Adjoint(parent), m_derivative(derivative)
+    {
+    }
+
+    void operator()(std::initializer_list<double> args = {}) override;
+
+  private:
+
+    double m_derivative;
+};
+
 class AD_Adjoint_Addition : public AD_Adjoint
 {
   public:
@@ -439,41 +455,48 @@ struct AD_Value
     template <typename T>
     AD_Value operator+(const T other) const
     {
-        AD_Value c = AD_Value::constant(this->tape, other);
-
-        return ((*this) + c);
+        return {
+            .tape = this->tape,
+            .node = tape.get_ref().push(AD_Node(
+                value() + other,
+                tape.get_ref().make_adjoint<AD_Adjoint_Scalar>(node, 1.0)))};
     }
 
     template <typename T>
     AD_Value operator-(const T other) const
     {
-        AD_Value c = AD_Value::constant(this->tape, other);
-
-        return ((*this) - c);
+        return {
+            .tape = this->tape,
+            .node = tape.get_ref().push(AD_Node(
+                value() - other,
+                tape.get_ref().make_adjoint<AD_Adjoint_Scalar>(node, 1.0)))};
     }
 
     template <typename T>
     AD_Value operator/(const T other) const
     {
-        AD_Value c = AD_Value::constant(this->tape, other);
-
-        return ((*this) / c);
+        return {
+            .tape = this->tape,
+            .node = tape.get_ref().push(AD_Node(
+                value() / other,
+                tape.get_ref().make_adjoint<AD_Adjoint_Scalar>(node,
+                                                               1.0 / other)))};
     }
 
     template <typename T>
     AD_Value operator*(const T other) const
     {
-        AD_Value c = AD_Value::constant(this->tape, other);
-
-        return ((*this) * c);
+        return {
+            .tape = this->tape,
+            .node = tape.get_ref().push(AD_Node(
+                value() * other,
+                tape.get_ref().make_adjoint<AD_Adjoint_Scalar>(node, other)))};
     }
 
     template <typename T>
     AD_Value operator+=(const T other)
     {
-        AD_Value c = AD_Value::constant(this->tape, other);
-
-        (*this) = (*this) + c;
+        (*this) = (*this) + other;
 
         return (*this);
     }
@@ -481,9 +504,7 @@ struct AD_Value
     template <typename T>
     AD_Value operator-=(const T other)
     {
-        AD_Value c = AD_Value::constant(this->tape, other);
-
-        (*this) = (*this) - c;
+        (*this) = (*this) - other;
 
         return (*this);
     }
@@ -491,9 +512,7 @@ struct AD_Value
     template <typename T>
     AD_Value operator/=(const T other)
     {
-        AD_Value c = AD_Value::constant(this->tape, other);
-
-        (*this) = (*this) / c;
+        (*this) = (*this) / other;
 
         return (*this);
     }
@@ -501,9 +520,7 @@ struct AD_Value
     template <typename T>
     AD_Value operator*=(const T other)
     {
-        AD_Value c = AD_Value::constant(this->tape, other);
-
-        (*this) = (*this) * c;
+        (*this) = (*this) * other;
 
         return (*this);
     }
@@ -534,7 +551,7 @@ struct AD_Value
 template <typename T>
 constexpr AD_Value operator+(const T other, const AD_Value& value)
 {
-    return AD_Value::constant(value.tape, other) + value;
+    return value + other;
 }
 
 template <typename T>
@@ -552,5 +569,5 @@ constexpr AD_Value operator/(const T other, const AD_Value& value)
 template <typename T>
 constexpr AD_Value operator*(const T other, const AD_Value& value)
 {
-    return AD_Value::constant(value.tape, other) * value;
+    return value * other;
 }
