@@ -183,16 +183,11 @@ Game_Phased_Eval_Weights<double> Tuner::tune()
             // Create a split of the mini batch for every worker thread.
             Worker_Batches worker_data = create_worker_batches(mini_batch);
 
-            // Thread states are big enough to cause a stack overflow so we
-            // allocate them on the heap.
-            auto thread_states_storage =
-                std::make_unique<Tuner_Step_States_Array>();
-            auto& thread_states = *thread_states_storage;
+            Tuner_Step_States thread_states(TUNER_NUM_OF_THREADS);
 
             // Create the shared data object for the threads.
             Threads_Shared_Data shared_data(learning_rate,
                                             global_state,
-                                            thread_states,
                                             weight_update_magnitude_average,
                                             t);
 
@@ -203,7 +198,8 @@ Game_Phased_Eval_Weights<double> Tuner::tune()
                 std::unique_ptr<Thread_Job> job =
                     std::make_unique<Tuner_Step>(shared_data,
                                                  (*this),
-                                                 worker_data.batches[i]);
+                                                 worker_data.batches[i],
+                                                 thread_states);
 
                 m_thread_pool.push_job(std::move(job));
             }
@@ -212,9 +208,9 @@ Game_Phased_Eval_Weights<double> Tuner::tune()
             m_thread_pool.wait_for_jobs_to_complete();
 
             // Calculate the average state (average moments and average weights)
-            // from the thread states array. Note that all threads have
-            // completed execution so their is no need for synchronization
-            // primitives to access their final states.
+            // from the worker states. Note that all threads have completed
+            // execution so their is no need for synchronization primitives to 
+            // access their final states.
             Tuner_Step_State average_state;
             for (const auto& state : thread_states)
             {

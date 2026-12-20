@@ -173,8 +173,7 @@ struct Tuner_Step_State
     Game_Phased_Eval_Weights<double> weights;
 };
 
-using Tuner_Step_States_Array =
-    Multi_Array<Tuner_Step_State, TUNER_NUM_OF_THREADS>;
+using Tuner_Step_States = Threads_States<Tuner_Step_State>;
 
 class Tuner_Step : public Thread_Job
 {
@@ -182,19 +181,20 @@ class Tuner_Step : public Thread_Job
 
     constexpr static std::size_t m_index_to_global_learning_rate            = 0;
     constexpr static std::size_t m_index_to_global_state                    = 1;
-    constexpr static std::size_t m_index_to_local_states                    = 2;
-    constexpr static std::size_t m_index_to_weight_update_magnitude_average = 3;
-    constexpr static std::size_t m_index_to_timestep                        = 4;
+    constexpr static std::size_t m_index_to_weight_update_magnitude_average = 2;
+    constexpr static std::size_t m_index_to_timestep                        = 3;
 
-    std::size_t m_index_to_tuner;
-    std::size_t m_index_to_data;
+    std::size_t        m_index_to_tuner;
+    std::size_t        m_index_to_data;
+    Tuner_Step_States& m_local_states;
 
   public:
 
     Tuner_Step(Threads_Shared_Data& shared_data,
                const Tuner&         tuner_instance,
-               const Mini_Batch&    worker_batch) :
-        Thread_Job(shared_data)
+               const Mini_Batch&    worker_batch,
+               Tuner_Step_States&   local_states) :
+        Thread_Job(shared_data), m_local_states(local_states)
     {
         m_index_to_tuner = write_reference_to_private_data(tuner_instance);
         m_index_to_data  = write_reference_to_private_data(worker_batch);
@@ -223,6 +223,9 @@ class Tuner_Step : public Thread_Job
                 m_index_to_data)
                 .get();
 
+        // Each worker owns its assigned slot until all jobs have completed.
+        auto& local_state = m_local_states[get_assigned_thread_id()];
+
         // Calculate the local gradient using the global state's weights.
         Game_Phased_Eval_Weights<double> gradient =
             tuner_instance.compute_gradient(global_state.weights, batch);
@@ -234,26 +237,14 @@ class Tuner_Step : public Thread_Job
             (global_state.first_moment * TUNER_DECAY_FACTOR)
             + (gradient * (1.0L - TUNER_DECAY_FACTOR));
 
-        // Commit the calculated local first moment to this thread's local
-        // state in shared memory.
-        call_shared_data<Tuner_Step_States_Array>(
-            m_index_to_local_states,
-            [&](Tuner_Step_States_Array& states)
-            { states[get_assigned_thread_id()].first_moment = first_moment; });
+        local_state.first_moment = first_moment;
 
         // Second moment calculation
         const Game_Phased_Eval_Weights<double> second_moment =
             (global_state.second_moment * TUNER_NU)
             + ((gradient * gradient) * (1.0L - TUNER_NU));
 
-        // Commit the calculated local second moment to this thread's local
-        // state in shared memory.
-        call_shared_data<Tuner_Step_States_Array>(
-            m_index_to_local_states,
-            [&](Tuner_Step_States_Array& states)
-            {
-                states[get_assigned_thread_id()].second_moment = second_moment;
-            });
+        local_state.second_moment = second_moment;
 
         // Bias-corrected first moment calculation - notice that the extra
         // gradient term in the bias-correct first moment is where NADAM comes
@@ -295,15 +286,11 @@ class Tuner_Step : public Thread_Job
         const Game_Phased_Eval_Weights<double> total_weight_update =
             weight_update + weight_decay_update;
 
-        // Calculate the final weights and commit them to this thread's local
-        // state in shared memory.
+        // Calculate the final weights and commit them to this worker's state.
         const Game_Phased_Eval_Weights<double> weights =
             tuner_instance.projected_weight_change(global_state.weights,
                                                    total_weight_update);
-        call_shared_data<Tuner_Step_States_Array>(
-            m_index_to_local_states,
-            [&](Tuner_Step_States_Array& states)
-            { states[get_assigned_thread_id()].weights = weights; });
+        local_state.weights = weights;
 
         return weights;
     }
