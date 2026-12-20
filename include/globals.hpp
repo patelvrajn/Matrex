@@ -914,35 +914,13 @@ class Reference_Array
 
     Multi_Array<Optional_Reference<T>, size> m_refs;
 
-    std::unordered_map<const void*, std::size_t> m_ref_to_index_map;
+    mutable std::unordered_map<const void*, std::size_t> m_ref_to_index_map;
 
   public:
 
     explicit Reference_Array(Args&... args) :
         m_refs(make_reference_array<T>(args...))
     {
-        m_ref_to_index_map.reserve(size);
-
-        for (std::size_t i = 0; i < size; ++i)
-        {
-            if (!m_refs[i].has_ref()) { continue; }
-
-            // The key to the hash table is a void pointer to the memory that is
-            // being referenced.
-            const void* key = static_cast<const void*>(&m_refs[i].get_ref());
-
-            // Insert the key along with its value (the index at which the
-            // reference exists in the reference array).
-            auto [it, inserted] = m_ref_to_index_map.emplace(key, i);
-
-            if (!inserted)
-            {
-                throw std::logic_error(
-                    "Reference_Array ERROR: Only unique references are "
-                    "allowed, "
-                    "but a duplicate reference was found");
-            }
-        }
     }
 
     T& operator[](const std::size_t index)
@@ -972,6 +950,32 @@ class Reference_Array
                           // const T&
     std::size_t get_index_of(const U& ref) const
     {
+        // Lazy initialization of the map.
+        if (m_ref_to_index_map.empty())
+        {
+            std::unordered_map<const void*, std::size_t> index_map;
+            index_map.reserve(size);
+
+            for (std::size_t i = 0; i < size; ++i)
+            {
+                if (!m_refs[i].has_ref()) { continue; }
+
+                const void* key =
+                    static_cast<const void*>(&m_refs[i].get_ref());
+                const bool inserted = index_map.emplace(key, i).second;
+
+                if (!inserted)
+                {
+                    throw std::logic_error(
+                        "Reference_Array ERROR: Only unique references are "
+                        "allowed, "
+                        "but a duplicate reference was found");
+                }
+            }
+
+            m_ref_to_index_map = std::move(index_map);
+        }
+
         const void* key = static_cast<const void*>(&ref);
 
         auto it = m_ref_to_index_map.find(key);
