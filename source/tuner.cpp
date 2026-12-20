@@ -209,7 +209,7 @@ Game_Phased_Eval_Weights<double> Tuner::tune()
 
             // Calculate the average state (average moments and average weights)
             // from the worker states. Note that all threads have completed
-            // execution so their is no need for synchronization primitives to 
+            // execution so their is no need for synchronization primitives to
             // access their final states.
             Tuner_Step_State average_state;
             for (const auto& state : thread_states)
