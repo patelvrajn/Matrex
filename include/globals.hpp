@@ -503,10 +503,10 @@ class Optional_Reference
 
     Optional_Reference() = default;
 
-    Optional_Reference(T& ref) : m_optional_reference(std::ref(ref)) {}
+    Optional_Reference(T& ref) : m_optional_reference(std::addressof(ref)) {}
 
     Optional_Reference(std::reference_wrapper<T> ref) :
-        m_optional_reference(ref)
+        m_optional_reference(std::addressof(ref.get()))
     {
     }
 
@@ -518,11 +518,11 @@ class Optional_Reference
     Optional_Reference(Optional_Reference&&)            = default;
     Optional_Reference& operator=(Optional_Reference&&) = default;
 
-    bool has_ref() const { return m_optional_reference.has_value(); }
+    bool has_ref() const { return m_optional_reference != nullptr; }
 
     explicit operator bool() const { return has_ref(); }
 
-    void unbound_ref() { m_optional_reference.reset(); }
+    void unbound_ref() { m_optional_reference = nullptr; }
 
     T& get_ref()
     {
@@ -530,7 +530,8 @@ class Optional_Reference
                       "Optional Reference Assertion FAILED; Tried to access a "
                       "null reference.");
 
-        return m_optional_reference.value().get();
+        if (!has_ref()) { throw std::bad_optional_access(); }
+        return *m_optional_reference;
     }
 
     const T& get_ref() const
@@ -539,12 +540,14 @@ class Optional_Reference
                       "Optional Reference Assertion FAILED; Tried to access a "
                       "null reference.");
 
-        return m_optional_reference.value().get();
+        if (!has_ref()) { throw std::bad_optional_access(); }
+        return *m_optional_reference;
     }
 
   private:
 
-    std::optional<std::reference_wrapper<T>> m_optional_reference;
+    // A null pointer represents an unbound reference without a separate flag.
+    T* m_optional_reference = nullptr;
 };
 
 // =============================================================================
