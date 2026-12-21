@@ -293,7 +293,7 @@ class AD_Tape
     Resource_Unique_Ptr<AD_Adjoint> make_adjoint(Args&&... args)
     {
         return Resource_Unique_Ptr<AD_Adjoint>(std::in_place_type<Adjoint>,
-                                               m_storage,
+                                               m_adjoint_storage,
                                                std::forward<Args>(args)...);
     }
 
@@ -311,9 +311,20 @@ class AD_Tape
 
   private:
 
-    // Pool the memory for the tape to improve performance.
+    // Pool (i.e. keep memory allocated that has been disowned in a pool so
+    // future objects don't have to allocate) the memory for the tape to improve
+    // performance. Note, that this is the upstream resource for adjoint storage
+    // meaning it gets it blocks of contigious memory from this pool.
     std::pmr::unsynchronized_pool_resource m_storage;
-    std::pmr::deque<AD_Node>               m_tape;
+
+    // Allocate adjoints from large contiguous blocks sequentially. This is a
+    // performance optimization because nodes which point to adjoints are
+    // accessed in reverse sequential order. Note, that the sequential
+    // allocations are not de-allocated until the storage is released (i.e.
+    // de-allocations are done all at once).
+    std::pmr::monotonic_buffer_resource m_adjoint_storage;
+
+    std::pmr::deque<AD_Node> m_tape;
 };
 
 //==============================================================================

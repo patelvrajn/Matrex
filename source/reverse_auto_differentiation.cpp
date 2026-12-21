@@ -173,6 +173,7 @@ const double& AD_Node::value() const { return m_value; }
 AD_Tape::AD_Tape(Optional_Reference<std::pmr::memory_resource> upstream) :
     m_storage(upstream.has_ref() ? &upstream.get_ref()
                                  : std::pmr::get_default_resource()),
+    m_adjoint_storage(&m_storage),
     m_tape(&m_storage)
 {
 }
@@ -183,4 +184,8 @@ std::reference_wrapper<AD_Node> AD_Tape::push(AD_Node&& node)
     return std::ref(m_tape.back());
 }
 
-void AD_Tape::clear() { m_tape.clear(); }
+void AD_Tape::clear()
+{
+    m_tape.clear();
+    m_adjoint_storage.release();
+}
