@@ -154,15 +154,15 @@ AD_Node::AD_Node() = default;
 
 AD_Node::AD_Node(const double value) : m_value(value) {}
 
-AD_Node::AD_Node(const double value, Resource_Unique_Ptr<AD_Adjoint> adjoint) :
-    m_value(value), m_adjoint(std::move(adjoint))
+AD_Node::AD_Node(const double value, AD_Adjoint& adjoint) :
+    m_value(value), m_adjoint(adjoint)
 {
 }
 
-AD_Node::AD_Node(double                          value,
-                 Resource_Unique_Ptr<AD_Adjoint> adjoint,
-                 const std::size_t               weight_index) :
-    m_value(value), m_adjoint(std::move(adjoint)), m_weight_index(weight_index)
+AD_Node::AD_Node(double            value,
+                 AD_Adjoint&       adjoint,
+                 const std::size_t weight_index) :
+    m_value(value), m_adjoint(adjoint), m_weight_index(weight_index)
 {
 }
 

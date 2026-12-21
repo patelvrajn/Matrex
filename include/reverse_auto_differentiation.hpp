@@ -60,7 +60,7 @@ class AD_Adjoint
 
     AD_Adjoint();
 
-    virtual ~AD_Adjoint() = default;
+    ~AD_Adjoint() = default;
 
     AD_Adjoint(const double value);
 
@@ -251,28 +251,34 @@ class AD_Node
 
     AD_Node();
 
+    AD_Node(const AD_Node&)                = delete;
+    AD_Node& operator=(const AD_Node&)     = delete;
+    AD_Node(AD_Node&&) noexcept            = default;
+    AD_Node& operator=(AD_Node&&) noexcept = default;
+
     AD_Node(const double value);
 
-    AD_Node(const double value, Resource_Unique_Ptr<AD_Adjoint> adjoint);
+    AD_Node(const double value, AD_Adjoint& adjoint);
 
-    AD_Node(const double                    value,
-            Resource_Unique_Ptr<AD_Adjoint> adjoint,
-            const std::size_t               weight_index);
+    AD_Node(const double      value,
+            AD_Adjoint&       adjoint,
+            const std::size_t weight_index);
 
     double& value();
 
     const double& value() const;
 
-    auto& adjoint() { return (*m_adjoint); }
+    auto& adjoint() { return m_adjoint.get_ref(); }
 
-    const auto& adjoint() const { return (*m_adjoint); }
+    const auto& adjoint() const { return m_adjoint.get_ref(); }
 
     const auto& weight_index() const { return m_weight_index; }
 
   private:
 
-    double                          m_value = 0.0;
-    Resource_Unique_Ptr<AD_Adjoint> m_adjoint;
+    double m_value = 0.0;
+
+    Optional_Reference<AD_Adjoint> m_adjoint;
 
     int64_t m_weight_index = -1;
 };
@@ -289,12 +295,16 @@ class AD_Tape
     explicit AD_Tape(
         Optional_Reference<std::pmr::memory_resource> upstream = {});
 
+    // Adjoints are owned by the tape and the destructor is trivial which means
+    // we can just release the storage and all the adjoints will be destroyed
+    // together with no work from a destructor.
     template <typename Adjoint, typename... Args>
-    Resource_Unique_Ptr<AD_Adjoint> make_adjoint(Args&&... args)
+    AD_Adjoint& make_adjoint(Args&&... args)
     {
-        return Resource_Unique_Ptr<AD_Adjoint>(std::in_place_type<Adjoint>,
-                                               m_adjoint_storage,
-                                               std::forward<Args>(args)...);
+        static_assert(std::is_trivially_destructible_v<Adjoint>,
+                      "Tape-owned adjoints must not require destruction.");
+        return *std::pmr::polymorphic_allocator<Adjoint>(&m_adjoint_storage)
+                    .template new_object<Adjoint>(std::forward<Args>(args)...);
     }
 
     std::reference_wrapper<AD_Node> push(AD_Node&& node);
