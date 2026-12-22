@@ -234,13 +234,15 @@ Game_Phased_Eval_Weights<double> Tuner::tune()
             // Assign the new global state as the average.
             global_state = average_state;
 
-            m_log << "[INFO] Epoch " << epoch << "; Timestep (" << t << "/"
+            m_log << "\r[INFO] Epoch " << epoch << "; Timestep (" << t << "/"
                   << (epoch * num_of_mini_batches) << ") completed."
-                  << std::endl;
+                  << std::flush;
 
             // Increment timestep.
             ++t;
         }
+
+        m_log << std::endl;
 
         weight_update_magnitude_average =
             weight_update_magnitude_average / num_of_mini_batches;
