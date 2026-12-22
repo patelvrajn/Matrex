@@ -168,6 +168,13 @@ constexpr T Non_Linear_Response<T>::calculate_function_G(const T F) const
 template <typename T>
 constexpr T Non_Linear_Response<T>::calculate_function_H(const T g) const
 {
+    if constexpr (std::is_same_v<T, AD_Value>)
+    {
+        // Cases where g is a constant on the tape, less nodes on the tape.
+        if (g == 1) { return m_parameters.h_plus; }
+        if (g == 0) { return m_parameters.h_minus; }
+    }
+
     const T first_term  = g * m_parameters.h_plus;
     const T second_term = (-g + 1) * m_parameters.h_minus;
     return (first_term + second_term);
@@ -218,6 +225,13 @@ constexpr T Non_Linear_Response<T>::calculate_function_B_plus(const T l) const
 
     const T w = Matrex::exp2(m_parameters.r_plus * (l - d));
 
+    // Less nodes in the AD tape.
+    if constexpr (std::is_same_v<T, AD_Value>)
+    {
+        // (1 - exp(-2w)) / (1 + exp(-2w)) = tanh(w).
+        return Matrex::tanh(w);
+    }
+
     const T common_term = Matrex::exp2((-2 * w) / LN_2);
 
     const T numerator   = 1 - common_term;
@@ -234,6 +248,13 @@ constexpr T Non_Linear_Response<T>::calculate_function_B_minus(const T l) const
                              + NON_LINEAR_RESPONSE_EPSILON);
 
     const T w = Matrex::exp2(m_parameters.r_minus * (l - d));
+
+    // Less nodes in the AD tape.
+    if constexpr (std::is_same_v<T, AD_Value>)
+    {
+        // (1 - exp(-2w)) / (1 + exp(-2w)) = tanh(w).
+        return Matrex::tanh(w);
+    }
 
     const T common_term = Matrex::exp2((-2 * w) / LN_2);
 

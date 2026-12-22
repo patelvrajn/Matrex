@@ -1,4 +1,5 @@
 #include "tuner.hpp"
+#include "timer.hpp"
 
 #include <iomanip>
 #include <memory>
@@ -124,8 +125,6 @@ Game_Phased_Eval_Weights<double> Tuner::tune()
     Tuner_Step_State global_state;
     global_state.weights = init_weights();
 
-    m_log << "[INFO] Initial weights: " << global_state.weights << std::endl;
-
     Game_Phased_Eval_Weights<double> best_weights = global_state.weights;
 
     const std::size_t num_of_mini_batches =
@@ -156,6 +155,7 @@ Game_Phased_Eval_Weights<double> Tuner::tune()
 
     for (uint64_t epoch = 1; epoch <= TUNER_MAX_EPOCHS; ++epoch)
     {
+        Timer  epoch_timer;
         double weight_update_magnitude_average = 0;
 
         // Shuffling our mini batches diversifies the loss landscapes L_Xi (Xi
@@ -185,16 +185,11 @@ Game_Phased_Eval_Weights<double> Tuner::tune()
             // Create a split of the mini batch for every worker thread.
             Worker_Batches worker_data = create_worker_batches(mini_batch);
 
-            // Thread states are big enough to cause a stack overflow so we
-            // allocate them on the heap.
-            auto thread_states_storage =
-                std::make_unique<Tuner_Step_States_Array>();
-            auto& thread_states = *thread_states_storage;
+            Tuner_Step_States thread_states(TUNER_NUM_OF_THREADS);
 
             // Create the shared data object for the threads.
             Threads_Shared_Data shared_data(learning_rate,
                                             global_state,
-                                            thread_states,
                                             weight_update_magnitude_average,
                                             t);
 
@@ -205,7 +200,8 @@ Game_Phased_Eval_Weights<double> Tuner::tune()
                 std::unique_ptr<Thread_Job> job =
                     std::make_unique<Tuner_Step>(shared_data,
                                                  (*this),
-                                                 worker_data.batches[i]);
+                                                 worker_data.batches[i],
+                                                 thread_states);
 
                 m_thread_pool.push_job(std::move(job));
             }
@@ -214,9 +210,9 @@ Game_Phased_Eval_Weights<double> Tuner::tune()
             m_thread_pool.wait_for_jobs_to_complete();
 
             // Calculate the average state (average moments and average weights)
-            // from the thread states array. Note that all threads have
-            // completed execution so their is no need for synchronization
-            // primitives to access their final states.
+            // from the worker states. Note that all threads have completed
+            // execution so their is no need for synchronization primitives to
+            // access their final states.
             Tuner_Step_State average_state;
             for (const auto& state : thread_states)
             {
@@ -238,12 +234,15 @@ Game_Phased_Eval_Weights<double> Tuner::tune()
             // Assign the new global state as the average.
             global_state = average_state;
 
-            m_log << "Weights at timestep " << t << " are; "
-                  << global_state.weights << std::endl;
+            m_log << "\r[INFO] Epoch " << epoch << "; Timestep (" << t << "/"
+                  << (epoch * num_of_mini_batches) << ") completed."
+                  << std::flush;
 
             // Increment timestep.
             ++t;
         }
+
+        m_log << std::endl;
 
         weight_update_magnitude_average =
             weight_update_magnitude_average / num_of_mini_batches;
@@ -262,15 +261,19 @@ Game_Phased_Eval_Weights<double> Tuner::tune()
         const double training_loss_improvement =
             previous_epoch_training_loss - training_loss;
 
-        m_log << "[INFO] Epoch " << epoch
-              << ": Validation Loss = " << validation_loss
-              << "; Validation Loss Improvement = "
+        m_log << "[INFO] Epoch " << epoch << ':'
+              << "\n    Validation Loss = " << validation_loss
+              << "\n    Validation Loss Improvement = "
               << validation_loss_improvement
-              << "; Validation Loss Percent = " << validation_loss_percent
-              << "%" << "; Training Loss = " << training_loss
-              << "; Training Loss Improvement = " << training_loss_improvement
-              << "; Training Loss Percent = " << training_loss_percent << "%"
-              << "; Weight Update Average = " << weight_update_magnitude_average
+              << "\n    Validation Loss Percent = " << validation_loss_percent
+              << "%" << "\n    Training Loss = " << training_loss
+              << "\n    Training Loss Improvement = "
+              << training_loss_improvement
+              << "\n    Training Loss Percent = " << training_loss_percent
+              << "%"
+              << "\n    Weight Update Average = "
+              << weight_update_magnitude_average
+              << "\n    Time = " << epoch_timer.elapsed_formatted()
               << std::endl;
 
         if ((validation_loss_improvement < TUNER_LOSS_IMPROVEMENT_CUTOFF)
@@ -541,48 +544,21 @@ Tuner_Eval_Params Tuner::compute_eval_params(const Mini_Batch& mini_batch) const
     return return_value;
 }
 
-void Tuner::ad_backward_pass(AD_Tape&                          tape,
-                             AD_Tape&                          weight_tape,
-                             AD_Value                          output,
-                             const double                      gradient_scale,
-                             Game_Phased_Eval_Weights<double>& gradient) const
+void Tuner::ad_backward_pass(AD_Tape&     tape,
+                             AD_Value     output,
+                             const double gradient_scale) const
 {
-    // The partial derivative of the output scalar with respect to itself is 1.
-    output.node.get_ref().adjoint().set_value(1.0);
+    // Start with the loss derivative (gradient scale) instead of 1 so leaf
+    // adjoints accumulate with the loss gradient.
+    output.node.get_ref().adjoint().set_value(gradient_scale);
 
     // Each tape node has to backpropagate it's adjoint to it's parent(s), this
-    // is simply done by calling the respective adjoint functors with their
-    // respective parameters. The weight tape contains only leaves and needs no
-    // reverse pass.
+    // is simply done by passing each node's value to its adjoint functor.
+    // Functors that do not need parameters ignore it. The weight tape contains
+    // only leaves and needs no reverse pass.
     for (auto& node : std::views::reverse(tape))
     {
-        auto& adjoint = node.adjoint();
-
-        if ((typeid(adjoint) == typeid(AD_Adjoint_Tanh))
-            || (typeid(adjoint) == typeid(AD_Adjoint_Exp))
-            || (typeid(adjoint) == typeid(AD_Adjoint_Sqrt))
-            || (typeid(adjoint) == typeid(AD_Adjoint_Pow))
-            || (typeid(adjoint) == typeid(AD_Adjoint_Exp2)))
-        {
-            adjoint({node.value()});
-        }
-        else
-        {
-            adjoint({});
-        }
-    }
-
-    for (auto& node : weight_tape)
-    {
-        auto& adjoint = node.adjoint();
-
-        // Take the gradient per weight (partial derivatives) computed by the
-        // backward pass and store it in the gradient vector while scaling it by
-        // the given scale.
-        gradient[node.weight_index()] += adjoint.value() * gradient_scale;
-
-        // Reset the adjoint for the leaf node for the next backward pass.
-        adjoint.set_value(0.0);
+        node.adjoint()({node.value()});
     }
 
     tape.clear();
@@ -624,10 +600,13 @@ Tuner::compute_gradient(const Game_Phased_Eval_Weights<double>& weights,
         const double sigmoid_derivative = derivative_sigmoid(evaluation_white);
 
         ad_backward_pass(tape,
-                         weight_tape,
                          result,
-                         sign * (huber_loss_derivative * sigmoid_derivative),
-                         gradient);
+                         sign * (huber_loss_derivative * sigmoid_derivative));
+    }
+
+    for (const auto& node : weight_tape)
+    {
+        gradient[node.weight_index()] = node.adjoint().value();
     }
 
     gradient = gradient / static_cast<double>(N);
@@ -638,37 +617,83 @@ Tuner::compute_gradient(const Game_Phased_Eval_Weights<double>& weights,
 double Tuner::compute_loss(const Dataset&                          d,
                            const Game_Phased_Eval_Weights<double>& weights)
 {
-    double            loss = 0.0L;
-    const std::size_t N    = d.size;
-
-    for (const Mini_Batch& mini_batch : d.mini_batches)
+    class Loss_Job final : public Thread_Job
     {
-        Tuner_Eval_Params eval_params = compute_eval_params(mini_batch);
+      public:
 
-        for (std::size_t i = 0; i < mini_batch.fens.size(); ++i)
+        Loss_Job(Threads_Shared_Data&                    shared_data,
+                 const Tuner&                            tuner,
+                 const Dataset&                          dataset,
+                 const Game_Phased_Eval_Weights<double>& weights,
+                 std::size_t                             worker,
+                 double&                                 result) :
+            Thread_Job(shared_data),
+            m_tuner(tuner),
+            m_dataset(dataset),
+            m_weights(weights),
+            m_worker(worker),
+            m_result(result)
         {
-            Evaluator e(weights,
-                        eval_params.boards[i],
-                        eval_params.moving_side_matrices[i],
-                        eval_params.opposing_side_matrices[i]);
-
-            const double sign =
-                (eval_params.boards[i].get_side_to_move() == PIECE_COLOR::WHITE)
-                    ? 1.0L
-                    : -1.0L;
-            const double evaluation = e.evaluate_template_typed();
-            const double evaluation_white =
-                sign * evaluation; // Convert side-to-move's evaluation to
-                                   // white's perspective.
-            const double target_evaluation = mini_batch.scores[i];
-            const double error  = target_evaluation - sigmoid(evaluation_white);
-            loss               += huber_loss(error);
         }
+
+        bool has_job() const override { return true; }
+
+        std::any operator()(std::stop_token) override
+        {
+            double loss = 0.0;
+            for (std::size_t batch = m_worker;
+                 batch < m_dataset.mini_batches.size();
+                 batch += TUNER_NUM_OF_THREADS)
+            {
+                const Mini_Batch& mini_batch = m_dataset.mini_batches[batch];
+                const auto        eval_params =
+                    m_tuner.compute_eval_params(mini_batch);
+                for (std::size_t i = 0; i < mini_batch.fens.size(); ++i)
+                {
+                    Evaluator    evaluator(m_weights,
+                                        eval_params.boards[i],
+                                        eval_params.moving_side_matrices[i],
+                                        eval_params.opposing_side_matrices[i]);
+                    const double sign = eval_params.boards[i].get_side_to_move()
+                                             == PIECE_COLOR::WHITE
+                                          ? 1.0
+                                          : -1.0;
+                    const double evaluation =
+                        sign * evaluator.evaluate_template_typed();
+                    const double error =
+                        mini_batch.scores[i] - m_tuner.sigmoid(evaluation);
+                    loss += m_tuner.huber_loss(error);
+                }
+            }
+            m_result = loss;
+            return {};
+        }
+
+      private:
+
+        const Tuner&                            m_tuner;
+        const Dataset&                          m_dataset;
+        const Game_Phased_Eval_Weights<double>& m_weights;
+        std::size_t                             m_worker;
+        double&                                 m_result;
+    };
+
+    Threads_States<double> losses(TUNER_NUM_OF_THREADS);
+    Threads_Shared_Data    shared_data;
+    for (std::size_t worker = 0; worker < TUNER_NUM_OF_THREADS; ++worker)
+    {
+        m_thread_pool.push_job(std::make_unique<Loss_Job>(shared_data,
+                                                          *this,
+                                                          d,
+                                                          weights,
+                                                          worker,
+                                                          losses[worker]));
     }
+    m_thread_pool.wait_for_jobs_to_complete();
 
-    loss = loss / static_cast<double>(N);
-
-    return loss;
+    double loss = 0.0;
+    for (const double worker_loss : losses) { loss += worker_loss; }
+    return loss / static_cast<double>(d.size);
 }
 
 double Tuner::compute_max_data_loss(const Dataset& d)

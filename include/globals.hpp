@@ -7,6 +7,8 @@
 #include <format>
 #include <functional>
 #include <iostream>
+#include <memory>
+#include <memory_resource>
 #include <optional>
 #include <stacktrace>
 #include <stdexcept>
@@ -501,10 +503,10 @@ class Optional_Reference
 
     Optional_Reference() = default;
 
-    Optional_Reference(T& ref) : m_optional_reference(std::ref(ref)) {}
+    Optional_Reference(T& ref) : m_optional_reference(std::addressof(ref)) {}
 
     Optional_Reference(std::reference_wrapper<T> ref) :
-        m_optional_reference(ref)
+        m_optional_reference(std::addressof(ref.get()))
     {
     }
 
@@ -516,11 +518,11 @@ class Optional_Reference
     Optional_Reference(Optional_Reference&&)            = default;
     Optional_Reference& operator=(Optional_Reference&&) = default;
 
-    bool has_ref() const { return m_optional_reference.has_value(); }
+    bool has_ref() const { return m_optional_reference != nullptr; }
 
     explicit operator bool() const { return has_ref(); }
 
-    void unbound_ref() { m_optional_reference.reset(); }
+    void unbound_ref() { m_optional_reference = nullptr; }
 
     T& get_ref()
     {
@@ -528,7 +530,8 @@ class Optional_Reference
                       "Optional Reference Assertion FAILED; Tried to access a "
                       "null reference.");
 
-        return m_optional_reference.value().get();
+        if (!has_ref()) { throw std::bad_optional_access(); }
+        return *m_optional_reference;
     }
 
     const T& get_ref() const
@@ -537,12 +540,111 @@ class Optional_Reference
                       "Optional Reference Assertion FAILED; Tried to access a "
                       "null reference.");
 
-        return m_optional_reference.value().get();
+        if (!has_ref()) { throw std::bad_optional_access(); }
+        return *m_optional_reference;
     }
 
   private:
 
-    std::optional<std::reference_wrapper<T>> m_optional_reference;
+    // A null pointer represents an unbound reference without a separate flag.
+    T* m_optional_reference = nullptr;
+};
+
+// =============================================================================
+// Resource Unique Pointer
+//
+// A unique pointer but the memory resource is a parameter.
+// =============================================================================
+template <typename T>
+class Resource_Unique_Ptr
+{
+  public:
+
+    Resource_Unique_Ptr() = default;
+
+    // Constructs an object (which can be polymorphic hence typename T vs
+    // Object) in the given memory resource (an abstract interface that defines
+    // how memory is allocated and deallocated).
+    //      - m_value is a reference to the object for which memory is allocated
+    //        by the memory resource (raw unintialized bytes) and the object is
+    //        constructed by polymorphic_allocator.
+    //      - m_resource is a reference to the memory resource.
+    //      - m_destroy is a reference to the function that destroys the object
+    //        and lets the memory resource handle the memory assigned to that
+    //        object, whether it be put it back in a pool or deallocate it.
+    template <typename Object, typename... Args>
+    Resource_Unique_Ptr(std::in_place_type_t<Object>,
+                        Optional_Reference<std::pmr::memory_resource> resource,
+                        Args&&... args) :
+        m_value(*std::pmr::polymorphic_allocator<Object>(&resource.get_ref())
+                     .template new_object<Object>(std::forward<Args>(args)...)),
+        m_resource(resource),
+        m_destroy(destroy<Object>)
+    {
+    }
+
+    ~Resource_Unique_Ptr() { release(); }
+
+    Resource_Unique_Ptr(const Resource_Unique_Ptr&)            = delete;
+    Resource_Unique_Ptr& operator=(const Resource_Unique_Ptr&) = delete;
+
+    Resource_Unique_Ptr(Resource_Unique_Ptr&& other) noexcept :
+        m_value(std::exchange(other.m_value, {})),
+        m_resource(other.m_resource),
+        m_destroy(other.m_destroy)
+    {
+    }
+
+    Resource_Unique_Ptr& operator=(Resource_Unique_Ptr&& other) noexcept
+    {
+        if (this != &other)
+        {
+            release();
+
+            // Transfers the reference of the object in other into this and
+            // empties other.m_value.
+            m_value = std::exchange(other.m_value, {});
+
+            m_resource = other.m_resource;
+            m_destroy  = other.m_destroy;
+        }
+        return *this;
+    }
+
+    explicit operator bool() const { return m_value.has_ref(); }
+
+    T& operator*() { return m_value.get_ref(); }
+
+    const T& operator*() const { return m_value.get_ref(); }
+
+  private:
+
+    using Destroy = void(Optional_Reference<T>,
+                         Optional_Reference<std::pmr::memory_resource>);
+
+    template <typename Object>
+    static void destroy(Optional_Reference<T>                         value,
+                        Optional_Reference<std::pmr::memory_resource> resource)
+    {
+        auto& object = static_cast<Object&>(value.get_ref());
+        std::pmr::polymorphic_allocator<Object>(&resource.get_ref())
+            .delete_object(&object);
+    }
+
+    // Destroys the object but with a safeguard that there exists a reference to
+    // an object.
+    void release() noexcept
+    {
+        if (m_value.has_ref())
+        {
+            m_destroy.get_ref()(m_value, m_resource);
+            m_value.unbound_ref();
+        }
+    }
+
+    Optional_Reference<T>                         m_value;
+    Optional_Reference<std::pmr::memory_resource> m_resource;
+    Optional_Reference<Destroy>                   m_destroy;
 };
 
 // =============================================================================
@@ -815,35 +917,13 @@ class Reference_Array
 
     Multi_Array<Optional_Reference<T>, size> m_refs;
 
-    std::unordered_map<const void*, std::size_t> m_ref_to_index_map;
+    mutable std::unordered_map<const void*, std::size_t> m_ref_to_index_map;
 
   public:
 
     explicit Reference_Array(Args&... args) :
         m_refs(make_reference_array<T>(args...))
     {
-        m_ref_to_index_map.reserve(size);
-
-        for (std::size_t i = 0; i < size; ++i)
-        {
-            if (!m_refs[i].has_ref()) { continue; }
-
-            // The key to the hash table is a void pointer to the memory that is
-            // being referenced.
-            const void* key = static_cast<const void*>(&m_refs[i].get_ref());
-
-            // Insert the key along with its value (the index at which the
-            // reference exists in the reference array).
-            auto [it, inserted] = m_ref_to_index_map.emplace(key, i);
-
-            if (!inserted)
-            {
-                throw std::logic_error(
-                    "Reference_Array ERROR: Only unique references are "
-                    "allowed, "
-                    "but a duplicate reference was found");
-            }
-        }
     }
 
     T& operator[](const std::size_t index)
@@ -873,6 +953,32 @@ class Reference_Array
                           // const T&
     std::size_t get_index_of(const U& ref) const
     {
+        // Lazy initialization of the map.
+        if (m_ref_to_index_map.empty())
+        {
+            std::unordered_map<const void*, std::size_t> index_map;
+            index_map.reserve(size);
+
+            for (std::size_t i = 0; i < size; ++i)
+            {
+                if (!m_refs[i].has_ref()) { continue; }
+
+                const void* key =
+                    static_cast<const void*>(&m_refs[i].get_ref());
+                const bool inserted = index_map.emplace(key, i).second;
+
+                if (!inserted)
+                {
+                    throw std::logic_error(
+                        "Reference_Array ERROR: Only unique references are "
+                        "allowed, "
+                        "but a duplicate reference was found");
+                }
+            }
+
+            m_ref_to_index_map = std::move(index_map);
+        }
+
         const void* key = static_cast<const void*>(&ref);
 
         auto it = m_ref_to_index_map.find(key);
