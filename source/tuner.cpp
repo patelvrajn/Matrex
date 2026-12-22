@@ -615,37 +615,83 @@ Tuner::compute_gradient(const Game_Phased_Eval_Weights<double>& weights,
 double Tuner::compute_loss(const Dataset&                          d,
                            const Game_Phased_Eval_Weights<double>& weights)
 {
-    double            loss = 0.0L;
-    const std::size_t N    = d.size;
-
-    for (const Mini_Batch& mini_batch : d.mini_batches)
+    class Loss_Job final : public Thread_Job
     {
-        Tuner_Eval_Params eval_params = compute_eval_params(mini_batch);
+      public:
 
-        for (std::size_t i = 0; i < mini_batch.fens.size(); ++i)
+        Loss_Job(Threads_Shared_Data&                    shared_data,
+                 const Tuner&                            tuner,
+                 const Dataset&                          dataset,
+                 const Game_Phased_Eval_Weights<double>& weights,
+                 std::size_t                             worker,
+                 double&                                 result) :
+            Thread_Job(shared_data),
+            m_tuner(tuner),
+            m_dataset(dataset),
+            m_weights(weights),
+            m_worker(worker),
+            m_result(result)
         {
-            Evaluator e(weights,
-                        eval_params.boards[i],
-                        eval_params.moving_side_matrices[i],
-                        eval_params.opposing_side_matrices[i]);
-
-            const double sign =
-                (eval_params.boards[i].get_side_to_move() == PIECE_COLOR::WHITE)
-                    ? 1.0L
-                    : -1.0L;
-            const double evaluation = e.evaluate_template_typed();
-            const double evaluation_white =
-                sign * evaluation; // Convert side-to-move's evaluation to
-                                   // white's perspective.
-            const double target_evaluation = mini_batch.scores[i];
-            const double error  = target_evaluation - sigmoid(evaluation_white);
-            loss               += huber_loss(error);
         }
+
+        bool has_job() const override { return true; }
+
+        std::any operator()(std::stop_token) override
+        {
+            double loss = 0.0;
+            for (std::size_t batch = m_worker;
+                 batch < m_dataset.mini_batches.size();
+                 batch += TUNER_NUM_OF_THREADS)
+            {
+                const Mini_Batch& mini_batch = m_dataset.mini_batches[batch];
+                const auto        eval_params =
+                    m_tuner.compute_eval_params(mini_batch);
+                for (std::size_t i = 0; i < mini_batch.fens.size(); ++i)
+                {
+                    Evaluator    evaluator(m_weights,
+                                        eval_params.boards[i],
+                                        eval_params.moving_side_matrices[i],
+                                        eval_params.opposing_side_matrices[i]);
+                    const double sign = eval_params.boards[i].get_side_to_move()
+                                             == PIECE_COLOR::WHITE
+                                          ? 1.0
+                                          : -1.0;
+                    const double evaluation =
+                        sign * evaluator.evaluate_template_typed();
+                    const double error =
+                        mini_batch.scores[i] - m_tuner.sigmoid(evaluation);
+                    loss += m_tuner.huber_loss(error);
+                }
+            }
+            m_result = loss;
+            return {};
+        }
+
+      private:
+
+        const Tuner&                            m_tuner;
+        const Dataset&                          m_dataset;
+        const Game_Phased_Eval_Weights<double>& m_weights;
+        std::size_t                             m_worker;
+        double&                                 m_result;
+    };
+
+    Threads_States<double> losses(TUNER_NUM_OF_THREADS);
+    Threads_Shared_Data    shared_data;
+    for (std::size_t worker = 0; worker < TUNER_NUM_OF_THREADS; ++worker)
+    {
+        m_thread_pool.push_job(std::make_unique<Loss_Job>(shared_data,
+                                                          *this,
+                                                          d,
+                                                          weights,
+                                                          worker,
+                                                          losses[worker]));
     }
+    m_thread_pool.wait_for_jobs_to_complete();
 
-    loss = loss / static_cast<double>(N);
-
-    return loss;
+    double loss = 0.0;
+    for (const double worker_loss : losses) { loss += worker_loss; }
+    return loss / static_cast<double>(d.size);
 }
 
 double Tuner::compute_max_data_loss(const Dataset& d)
