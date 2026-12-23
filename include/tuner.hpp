@@ -14,29 +14,29 @@ constexpr double   TUNER_BLOCK_MOMENTUM =
     1.0 - (1.0 / static_cast<double>(TUNER_NUM_OF_THREADS));
 
 constexpr uint64_t TUNER_MAX_EPOCHS       = 30;
-constexpr uint64_t TUNER_MINI_BATCH_SIZE  = 16384;
+constexpr uint64_t TUNER_MINI_BATCH_SIZE  = 4096;
 constexpr double   TUNER_VALIDATION_SPLIT = 0.2;
 
-constexpr uint64_t TUNER_LINEAR_LR_MAX_EPOCHS = 8;
-constexpr double   TUNER_MIN_LINEAR_LR        = 1e-3;
-constexpr double   TUNER_MAX_LINEAR_LR        = 1e-1;
+constexpr uint64_t TUNER_LINEAR_LR_MAX_EPOCHS = 4;
+constexpr double   TUNER_MIN_LINEAR_LR        = 0.003;
+constexpr double   TUNER_MAX_LINEAR_LR        = 0.03;
 
 constexpr uint64_t TUNER_COSINE_LR_MAX_EPOCHS =
     TUNER_MAX_EPOCHS - TUNER_LINEAR_LR_MAX_EPOCHS;
-constexpr double TUNER_MIN_COSINE_LR = 1e-7;
+constexpr double TUNER_MIN_COSINE_LR = 1e-5;
 constexpr double TUNER_MAX_COSINE_LR = TUNER_MAX_LINEAR_LR;
 
-constexpr double TUNER_DECAY_FACTOR     = 0.975;
+constexpr double TUNER_DECAY_FACTOR     = 0.9;
 constexpr double TUNER_NU               = 0.999;
-constexpr double TUNER_EPSILON          = 1e-8;
+constexpr double TUNER_EPSILON          = 1e-16;
 constexpr double TUNER_HUBER_LOSS_GAMMA = 0.80;
 // Sigmoid k-value controls the sensitivity of win-probability with respect to
 // evaluation. It sets how many evaluation points correspond to a meaningful
 // change in win-probability. The sigmoid function itself is not a clamp for the
 // evaluation but does affect the magnitude of evaluations. Note, that the
 // gradient of the loss surface is directly scaled by the k-value as well.
-constexpr double  TUNER_SIGMOID_K               = 0.002;
-constexpr double  TUNER_REGULARIZATION_LAMBDA   = 1e-3;
+constexpr double  TUNER_SIGMOID_K               = 0.01;
+constexpr double  TUNER_REGULARIZATION_LAMBDA   = 1e-4;
 constexpr double  TUNER_LOSS_IMPROVEMENT_CUTOFF = 1e-6;
 constexpr double  TUNER_WEIGHT_UPDATE_CUTOFF    = 1e-4;
 constexpr uint8_t TUNER_PATIENCE                = 7;
